@@ -2,6 +2,17 @@
 
 All notable changes to claude-mux are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+- **Commands act only on the session they name.** tmux matched a name by prefix, so with `api` stopped and `api-server` running, `--shutdown`, `--restart`, `--start`, `--protect`, `--rename`, `--delete` and others acted on `api-server`. Stopping `api` while `api-server` ran could kill both. Every tmux target is now exact, and `make check` rejects any other form. `-t NAME` no longer attaches by prefix.
+- **Name resolution no longer guesses.** A name resolves to a claude-mux session's recorded folder or to a discovered project, never to a tmux session claude-mux did not create or to a pane's current directory. A name that matches two folders is refused, with both paths listed.
+- **`--delete` refuses a parent of `BASE_DIR`**, compares real paths so a symlinked `BASE_DIR` is caught, and moves a symlinked project's link rather than its target.
+- **A name typed before a command flag is an error.** `claude-mux NAME --shutdown` dropped the name and stopped every session; with `--fresh` it also cleared every conversation.
+- **Stray-Claude migration leaves other processes alone.** It ran under `--dry-run` and could stop `claude-mux` processes, processes inside tmux, and headless runs. It now acts only on an interactive `claude` with a terminal, outside tmux, and never under `--dry-run`.
+- **`.gitignore` entries start on their own line.** In a `.gitignore` without a final newline, the `.claudemux-*` entry joined the last line (`.env` became `.env.claudemux-*`), so a file that was ignored could be committed.
+- **`--uninstall` removes only what claude-mux added.** It removed every rule or directory mentioning `claude-mux`, including the user's own, and deleted an emptied settings file. It now removes claude-mux's exact rules and hooks one by one, keeps `defaultMode`, and leaves `{}` instead of deleting the file.
+
 ## [2.6.1] - 2026-11-26
 
 ### Fixed

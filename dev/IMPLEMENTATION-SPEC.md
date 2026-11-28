@@ -202,7 +202,7 @@ The script sources `~/.claude-mux/config` after setting defaults, so any variabl
 
 Skipped entirely in `--dry-run` mode.
 
-Finds `claude` CLI processes (matched by the resolved `$CLAUDE_BIN` path) not running under a tmux ancestor, whose working directory matches a discovered project directory. SIGTERMs them so the main loop can resume them via `claude -c`. Waits 2 seconds after termination only if any processes were killed.
+Finds interactive `claude` processes through `stray_claude_processes`: first argument `$CLAUDE_BIN`, or `node`/`claude` followed by `$CLAUDE_BIN`; a controlling terminal; no `--print` or short-flag word containing `p`; no ancestor whose command basename starts with `tmux`. Of those, it takes the ones whose working directory is in a discovered project. SIGTERMs them so the main loop can resume them via `claude -c`. Waits 2 seconds after termination only if any processes were killed.
 
 ```
 migrate_stray_sessions():
@@ -661,7 +661,7 @@ Because claude-mux is a script read fresh from disk on each call, the new versio
 ### do_uninstall()
 
 Removes all claude-mux traces from Claude Code settings:
-1. Walks all known project dirs (base + discovered + hidden), removes claude-mux hooks (legacy `Stop --tipotd` and `UserPromptSubmit --on-prompt`) and claude-mux permission rules from each `.claude/settings.local.json`. Deletes the file entirely if empty after cleanup.
+1. Walks all known project dirs (base + discovered + hidden), removes from each `.claude/settings.local.json` only what claude-mux added: hook objects whose command is a `claude-mux` path plus `--on-prompt`, `--on-compact`, `--on-clear` or `--tipotd` (one by one, then empty entries); the rules `Bash(X)` and `Bash(X *)` for `X` = `claude-mux`, `*/claude-mux`, or an absolute `claude-mux` path; the home `Read`/`Edit`/`Write(~/.claude-mux/**)` rules and directory entry. Keeps `defaultMode` and all other items. Writes `{}` if nothing is left; never deletes the file.
 2. Unloads and removes the LaunchAgent plist.
 3. If interactive, prompts to remove `~/.claude-mux/` (config, templates, logs). Non-interactive: keeps it.
 4. Reports the binary path for manual removal.
@@ -701,14 +701,14 @@ macOS-only. Moves `$path` to `~/.Trash/`. On name collision, appends a timestamp
 
 Pre-flight checks:
 1. Path must be under `$HOME` (refuse with clear error otherwise)
-2. Path must not be `$HOME` or `$BASE_DIR`
+2. Path must not be `$HOME`, `$BASE_DIR`, or an ancestor of `$BASE_DIR`, compared as physical paths with a trailing `/`
 3. Platform must be macOS (Darwin)
 4. If `.claudemux-protected` exists, require `--force` to proceed
 
 Then:
 - If a claude-mux session exists for the project, shuts it down (with `FORCE=true`)
 - Confirms via TTY prompt unless `--yes` / `-y` is set (or the chat confirmation exchange replaces the TTY prompt)
-- Calls `move_to_trash()`
+- Calls `move_to_trash()` on the logical path, so a project reached through a symlink moves the link
 
 ## Edge Cases
 

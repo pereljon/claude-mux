@@ -178,7 +178,7 @@ case "$COMMAND" in
                 fi
                 # session_marker_dir resolves only from the LIVE tmux session, so a
                 # STOPPED session comes up empty. Fall back to resolve_session_dir
-                # (basename scan of PROJECT_DIRS) so --restart works on stopped sessions.
+                # (discovered projects) so --restart works on stopped sessions.
                 _restart_dir=$(session_marker_dir "$_rs")
                 [[ -z "$_restart_dir" ]] && _restart_dir=$(resolve_session_dir "$_rs")
                 if [[ -z "$_restart_dir" ]]; then

@@ -4,7 +4,7 @@
 # has no -p/--print (a headless run), and no ancestor's command basename starts
 # with tmux (ps reports the server by its full path, e.g. /opt/homebrew/bin/tmux).
 stray_claude_processes() {
-    local pids pid args rest first check_pid cmd in_tmux cwd
+    local pids pid args rest first tty headless words w check_pid cmd in_tmux cwd
     pids=$(pgrep -f "$CLAUDE_BIN" 2>/dev/null) || return 0
     while IFS= read -r pid; do
         [[ -z "$pid" ]] && continue
@@ -15,7 +15,16 @@ stray_claude_processes() {
         [[ "$args" == "$CLAUDE_BIN" || "$args" == "$CLAUDE_BIN "* \
             || ( "$args" == *" "* && ( "$first" == node || "$first" == claude ) \
                  && ( "$rest" == "$CLAUDE_BIN" || "$rest" == "$CLAUDE_BIN "* ) ) ]] || continue
-        [[ " $args " == *" -p "* || " $args " == *" --print "* ]] && continue
+        # Claude Code also runs headless without -p when stdout is not a TTY, so
+        # an interactive stray is one with a controlling terminal.
+        tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
+        [[ -z "$tty" || "$tty" == "??" ]] && continue
+        headless=false
+        read -ra words <<< "$args"
+        for w in "${words[@]}"; do
+            [[ "$w" == --print || ( "$w" == -[!-]* && "$w" == *p* ) ]] && { headless=true; break; }
+        done
+        [[ "$headless" == "true" ]] && continue
         check_pid="$pid"
         in_tmux=false
         while [[ "$check_pid" -gt 1 ]]; do

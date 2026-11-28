@@ -43,7 +43,7 @@ Checked on 2026-11-28 with tmux 3.8 on a private socket, at claude-mux `fb51371`
 - Leave targets that are pane IDs (`$TMUX_PANE`, `%N`) unchanged.
 - Keep checking `display-message` output, not its exit status.
 - Literal names count too: `notify_home` targets `"=home:"`.
-- `make check` fails on any `-t` whose target is not `"=${...}:"`, `'=${...}:'`, a literal `=NAME:`, or `$TMUX_PANE`.
+- `make check` fails on any `-t` on a line that calls `$TMUX_BIN` whose target is not `"=${...}:"`, `'=${...}:'`, a literal `=NAME:`, or `$TMUX_PANE`. It does not parse continued lines, clustered flags such as `-qt`, or tmux called another way; `src/` has none of these.
 - `-t NAME` (attach) no longer attaches by prefix. The CHANGELOG says so.
 
 ### 2. Name resolution (`resolve_session_dir`, `src/50-restore-state.sh`)
@@ -78,7 +78,8 @@ Both blocks select processes the same way. Move the selection into one helper.
 - Skip the whole block under `--dry-run`.
 - Match the tmux ancestor by the basename of its command.
 - Keep a process only if its first argument equals `$CLAUDE_BIN`, or its first argument's basename is `node` or `claude` and its second equals `$CLAUDE_BIN` (a direct run, `node $CLAUDE_BIN`, or a script re-executed as `claude`). This drops `claude-mux`, any path that merely starts with it, and other programs given the path, such as `less $CLAUDE_BIN`.
-- Skip a process whose arguments include `-p` or `--print`. CR2 names headless runs: `--autolaunch` checks `BASE_DIR` every 60 seconds and would stop a scheduled full-path `claude -p` there.
+- Skip a process without a controlling terminal. Claude Code also runs headless without `-p` when its stdout is not a terminal (`claude --help`, 2.1.332).
+- Skip a process whose arguments include `--print` or a short-flag word containing `p` (`-p`, `-pc`). CR2 names headless runs: `--autolaunch` checks `BASE_DIR` every 60 seconds and would stop a scheduled full-path `claude -p` there.
 
 ### 6. `ensure_gitignore_entry`
 
@@ -106,5 +107,6 @@ Remove matching hook objects one by one; then drop entries with no hooks left, a
 - 2026-11-28: one target form, `=NAME:`, for every tmux command. Rejected: `=NAME` where it works, because it fails for four commands.
 - 2026-11-28: keep the stray-claude migration and narrow its selection. Rejected: removing it, because npm installs, which run `node .../claude`, may depend on it. Unverified assumption: an npm-installed Claude Code keeps `$CLAUDE_BIN` visible in its arguments.
 - 2026-11-28: the second-argument match requires a `node` or `claude` first argument. The first wording matched `less $CLAUDE_BIN`, contradicting the design's own intent and test T12; found in implementation.
+- 2026-11-28: a stray needs a controlling terminal, and short-flag clusters with `p` count as `-p` (pre-merge review finding 1; trigger verified in `claude --help`).
 - 2026-11-28: `--uninstall` keeps `permissions.defaultMode`, which `setup_default_mode` writes. Rejected: removing it, because the user may rely on the mode.
 - 2026-11-28: dropped review point 11b (a running session whose name no longer matches its folder). No requirement; not Critical.

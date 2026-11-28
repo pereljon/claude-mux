@@ -46,8 +46,8 @@ Stray-claude cases (T11 to T13) share one fixture. Each process is long-lived, h
 | ID | Case | Expected |
 |----|------|----------|
 | T11 | `-d DIR --dry-run`, with a full-path stub outside tmux in `DIR` | Nothing killed |
-| T12 | fail | pass | Fake `claude-mux`, stub in another tmux session, `claude -p`, and `less $CLAUDE_BIN` survive. First run killed `less $CLAUDE_BIN` (design wording); rerun after the rule fix |
-| T13 | Same run: a full-path interactive stub outside tmux in `DIR` (positive control) | Sent SIGTERM; session launched in tmux |
+| T12 | `-d DIR`: a fake `${CLAUDE_BIN}-mux --on-prompt`; a stub inside a cm262 session with another name; `$CLAUDE_BIN -p` outside tmux; `less $CLAUDE_BIN`; a headless stub without `-p` and without a terminal; `$CLAUDE_BIN -pc` with a terminal | None signalled |
+| T13 | Same run: a full-path interactive stub outside tmux in `DIR`, with a controlling terminal (positive control) | Sent SIGTERM; session launched in tmux |
 | T14 | Project with `.git`; `.gitignore` without a final newline, with one, and empty; trigger with `--hide` | Pattern on its own line; earlier lines unchanged |
 | T15 | `--uninstall` on a file with: rules for the current path, an older path, `claude-mux`, and `*/claude-mux`; home rules and directory; hooks; the user's own `Read(.../claude-mux/**)`, `additionalDirectories` entry `.../development/claude-mux`, and hook `/x/my-hook --on-prompt`; one entry holding a claude-mux hook and a user hook | Only claude-mux items removed; the mixed entry keeps the user hook; `defaultMode` kept |
 | T16 | `--uninstall` on a hand-made file with only claude-mux items | File holds `{}` |
@@ -84,7 +84,7 @@ Run 2026-11-28 on the uncommitted working tree (base `2ec5146`), tmux 3.8 on `-L
 | L4 | fail | pass | Before: the notice was typed into `homelab` and its dir rewritten |
 | L5 | fail | pass | "No tmux session named 'api'", exit 1 |
 | T11 | fail | pass | Before: `--dry-run` killed all five strays |
-| T12 | fail | **fail** | Fake `claude-mux`, stub in another tmux session, and `claude -p` survive. `less $CLAUDE_BIN` is still killed: its second argument is `$CLAUDE_BIN`, which design part 5 accepts. Open: design conflict |
+| T12 | fail | pass | All six survive; checked by the stubs' SIGTERM logs. Run 1 killed `less $CLAUDE_BIN` (design wording, fixed); the headless and `-pc` sub-cases were added after the pre-merge review |
 | T13 | pass | pass | Interactive stray got SIGTERM; session launched in tmux |
 | T14 | fail | pass | Before: `build/.claudemux-*` merged line |
 | T15 | fail | pass | Before: the user's `Read(.../claude-mux/**)`, directory entry, and mixed hook entry were removed |
@@ -116,3 +116,13 @@ Test-plan review, 2026-11-28 (Opus, high effort). No Critical findings.
 | P15 | npm assumption unverified; any-word match hits other programs | Fixed: assumption recorded; first or second argument only |
 | P16 | Minor: `display-message` wording, flag name, CHANGELOG note | Fixed: design |
 | Q4 | `-p` skip and ancestor refusal not needed by findings | Kept: both trace to CR2 and F3 |
+
+Pre-merge code review, 2026-11-28 (Opus, high effort), on `964c7d9`. Verdict: ready after finding 2, the docs, and a decision on finding 1.
+
+| ID | Finding | Outcome and reason |
+|----|---------|--------------------|
+| M1 | A headless run without `-p` (`-pc`, or stdout not a terminal) can still be selected as a stray | Fixed: trigger verified in `claude --help`; breaks CR2. A stray needs a controlling terminal; clusters with `p` count as `-p`. T12 extended, T13 given a terminal |
+| M2 | The test record still showed T12 failing, and its case row was overwritten | Fixed: AGENTS.md rule on reporting checked results |
+| M3 | Resolving a running session's name now scans all projects (0.1 s to 3.7 s on 82 projects) | Dropped: no requirement; not Critical |
+| M4 | The target checker misses continued lines, flag clusters, and tmux called another way | Fixed in the design text: scope stated; none of these forms are in `src/` |
+| M5 | Ancestor test misses a project at `/`; `--start` prints two errors; stale comment in `--restart` | Comment fixed (it describes changed code); the rest dropped: no trigger or requirement |

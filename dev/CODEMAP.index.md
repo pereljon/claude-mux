@@ -128,10 +128,10 @@ _(no function definitions)_
 | Function | Line |
 |---|---|
 | `stray_claude_processes` | 6 |
-| `migrate_stray_sessions` | 37 |
-| `build_ignore_name_tests` | 68 |
-| `discover_projects` | 83 |
-| `ensure_base_dir` | 112 |
+| `migrate_stray_sessions` | 46 |
+| `build_ignore_name_tests` | 77 |
+| `discover_projects` | 92 |
+| `ensure_base_dir` | 121 |
 
 ### `src/65-agents-md-migration.sh`
 
@@ -252,7 +252,7 @@ _(no function definitions)_
 | `autorestore_status` | `src/50-restore-state.sh:182` |
 | `autorestore_walk` | `src/80-templates-restore.sh:164` |
 | `await_ready_handshake` | `src/55-session-launch.sh:13` |
-| `build_ignore_name_tests` | `src/60-discovery.sh:68` |
+| `build_ignore_name_tests` | `src/60-discovery.sh:77` |
 | `build_system_prompt` | `src/30-helpers.sh:799` |
 | `check_for_update` | `src/30-helpers.sh:83` |
 | `claude_binary_id` | `src/75-tip-notices.sh:70` |
@@ -268,7 +268,7 @@ _(no function definitions)_
 | `detect_claude_upgrade` | `src/75-tip-notices.sh:89` |
 | `detect_github_ssh_accounts` | `src/50-restore-state.sh:741` |
 | `disable_tips` | `src/75-tip-notices.sh:411` |
-| `discover_projects` | `src/60-discovery.sh:83` |
+| `discover_projects` | `src/60-discovery.sh:92` |
 | `dismiss_dialog_for_exit` | `src/50-restore-state.sh:793` |
 | `do_install` | `src/30-helpers.sh:335` |
 | `do_uninstall` | `src/75-tip-notices.sh:423` |
@@ -277,7 +277,7 @@ _(no function definitions)_
 | `echo_hint` | `src/10-flags.sh:82` |
 | `enable_tips` | `src/75-tip-notices.sh:404` |
 | `encode_claude_path` | `src/70-start-launch.sh:261` |
-| `ensure_base_dir` | `src/60-discovery.sh:112` |
+| `ensure_base_dir` | `src/60-discovery.sh:121` |
 | `ensure_git_repo` | `src/50-restore-state.sh:3` |
 | `ensure_gitignore_entry` | `src/50-restore-state.sh:69` |
 | `fresh_prepare_session` | `src/40-shutdown.sh:137` |
@@ -298,7 +298,7 @@ _(no function definitions)_
 | `list_templates` | `src/80-templates-restore.sh:1` |
 | `log` | `src/30-helpers.sh:3` |
 | `migrate_agents_md` | `src/65-agents-md-migration.sh:626` |
-| `migrate_stray_sessions` | `src/60-discovery.sh:37` |
+| `migrate_stray_sessions` | `src/60-discovery.sh:46` |
 | `migration_lock_active` | `src/30-helpers.sh:36` |
 | `move_to_trash` | `src/50-restore-state.sh:364` |
 | `name_prefix_for_parent` | `src/30-helpers.sh:609` |

@@ -13,10 +13,10 @@
 **Severity:** High; 4 Critical to fix, 3 Critical waiting on the user. Found 2026-11-28. Findings and triage: `dev/features/code-review-2026-11-28-tests.md` (CR1 to CR36).
 - [x] B1, B2, B4 answered (resolved 2026-11-28, user, `ok`): back up and keep config on reconfigure; list nested projects and refuse without `--force`; releases 2.6.2 (CR1 to CR4, exact targeting), 2.7.0 (history cleanup, CR6, CR8 to CR17), 2.7.1 (CR5, CR18 to CR27).
 - [x] B3 (resolved 2026-11-28, user, `firm`): launching every session with `--permission-mode auto` is intended; CR7 dropped.
-- [/] 2.6.2: design `dev/features/critical-fixes-262.md`; test plan awaits the user's confirmation.
+- [/] 2.6.2: built and reviewed on branch `critical-fixes-262` (CR1 to CR4, F1 to F4); awaiting merge, deploy and live check.
 - [ ] 2.7.0 and 2.7.1.
 
-### Commands can act on the wrong session or folder
+### Commands can act on the wrong session or folder (fix on branch `critical-fixes-262`)
 **Severity:** High, in released code. Found 2026-11-28; findings F1 to F4 in `dev/features/delete-history-cleanup-tests.md`. A bare `tmux -t NAME` matches a longer running name, `--delete` trusts the pane directory of any same-named session, and duplicate names resolve to the first folder. Reproduced by the reviewer in a scratch setup: `--delete api` also killed `api-server`.
 
 ### History folder name is wrong above 200 characters
@@ -33,7 +33,7 @@
 
 ### Deferred findings from the 2.5.0 release review
 **Severity:** Low, except the first item. Found 2026-11-14. Findings and resolutions: `dev/features/shutdown-fresh-tests.md`.
-- [/] Other named commands may share the prefix-match bug fixed in `--shutdown NAME` (confirmed 2026-11-28; fix in 2.6.2, `critical-fixes-262.md`): a bare `tmux -t NAME` matches a running session by prefix when NAME is not running. Not checked: `--restart NAME`, `-s`, `--permission-mode`, `--get-mode`. Fix direction: target `=NAME`.
+- [/] Other named commands may share the prefix-match bug fixed in `--shutdown NAME` (confirmed 2026-11-28; fixed on branch `critical-fixes-262` for 2.6.2): a bare `tmux -t NAME` matches a running session by prefix when NAME is not running. Not checked: `--restart NAME`, `-s`, `--permission-mode`, `--get-mode`. Fix direction: target `=NAME`.
 - [ ] Kill messages: a failed clear followed by a successful plain stop exits 0, so a script cannot see the fallback.
 - [ ] Uncertain: a multi-name kill takes about 10 seconds per session, so 12 or more can pass the Bash tool's 2-minute timeout. A kill interrupted after the clear leaves the session running and cleared, without its `.claudemux-running` marker.
 - [ ] Injection text: `src/10-flags.sh` lists "kill this session" as a kill, but the trigger refuses it; the "end this session" rule's "otherwise confirm first" branch has no question to combine with; the NAME-resolution rule does not list kill in the running-session (`-l`) group.
