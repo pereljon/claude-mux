@@ -4,7 +4,7 @@
 is_protected_session() {
     local session="$1"
     local marker
-    marker=$("$TMUX_BIN" show-options -t "$session" -v @claude-mux-protected 2>/dev/null)
+    marker=$("$TMUX_BIN" show-options -t "=$session:" -v @claude-mux-protected 2>/dev/null)
     [[ "$marker" == "1" ]]
 }
 
@@ -14,7 +14,7 @@ is_protected_session() {
 is_claude_mux_session() {
     local session="$1"
     local marker
-    marker=$("$TMUX_BIN" show-options -t "$session" -v @claude-mux-managed 2>/dev/null)
+    marker=$("$TMUX_BIN" show-options -t "=$session:" -v @claude-mux-managed 2>/dev/null)
     [[ "$marker" == "1" ]]
 }
 
@@ -27,7 +27,7 @@ shutdown_single_session() {
     # callers pass true so a crash mid-restart leaves the marker for auto-restore to
     # recover from. Shutdown callers omit it (intent to stop -> remove the marker).
     local preserve_marker="${3:-false}"
-    if ! "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if ! "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         log "No tmux session named '$session'"
         echo "See $LOG_FILE for details" >&2
         return 1
@@ -47,20 +47,20 @@ shutdown_single_session() {
         log "Sending /exit to session '$session'"
         # No /exit sent means nothing to wait for: fall through to the kill.
         if [[ "$DRY_RUN" != "true" ]] && dismiss_dialog_for_exit "$session" \
-            && "$TMUX_BIN" send-keys -t "$session" -l "/exit" && "$TMUX_BIN" send-keys -t "$session" Enter; then
+            && "$TMUX_BIN" send-keys -t "=$session:" -l "/exit" && "$TMUX_BIN" send-keys -t "=$session:" Enter; then
             # Poll until Claude exits (max 10s, check every 0.5s)
             _wait=0
             while [[ $_wait -lt 20 ]]; do
-                "$TMUX_BIN" has-session -t "$session" 2>/dev/null && claude_running_in_session "$session" || break
+                "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null && claude_running_in_session "$session" || break
                 sleep 0.5
                 (( _wait++ ))
             done
             [[ $_wait -ge 20 ]] && log "WARN: Claude in '$session' did not exit within 10s"
         fi
     fi
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         log "Killing tmux session '$session'"
-        [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "$session" 2>/dev/null
+        [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "=$session:" 2>/dev/null
     fi
 }
 
@@ -80,15 +80,15 @@ clear_session_for_fresh() {
         return 0
     fi
     local _pane _w
-    _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+    _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
     # Scope busy scans to the bottom 4 lines so transcript text can't match.
     if echo "$_pane" | tail -4 | grep -q "esc to interrupt"; then
         log "Session '$session' is busy; interrupting before /clear"
-        "$TMUX_BIN" send-keys -t "$session" Escape
+        "$TMUX_BIN" send-keys -t "=$session:" Escape
         _w=0
         while [[ $_w -lt 20 ]]; do
             sleep 0.5
-            _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+            _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
             echo "$_pane" | tail -4 | grep -q "esc to interrupt" || break
             (( _w++ ))
         done
@@ -96,14 +96,14 @@ clear_session_for_fresh() {
     fi
     pane_input_empty "$session" || { log "WARN: '$session' has no empty input row (dialog or unsent text); not sending /clear"; return 1; }
     log "Sending /clear to session '$session'"
-    "$TMUX_BIN" send-keys -t "$session" -l "/clear" && "$TMUX_BIN" send-keys -t "$session" Enter
+    "$TMUX_BIN" send-keys -t "=$session:" -l "/clear" && "$TMUX_BIN" send-keys -t "=$session:" Enter
     # The handshake reply's wording varies ("Session ready!", "Ready. What's the task?"),
     # so key on our own "Ready?" turn plus an idle pane, never on the reply text.
     # Phase 1: wait for the screen to repaint (any earlier "Ready?" turn gone).
     _w=0
     while [[ $_w -lt 30 ]]; do
         sleep 0.5
-        _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+        _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
         echo "$_pane" | grep -qE '^❯ Ready\?[[:space:]]*$' || break
         (( _w++ ))
     done
@@ -114,7 +114,7 @@ clear_session_for_fresh() {
     _w=0; local _idle=0
     while [[ $_w -lt 120 ]]; do
         sleep 0.5
-        _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || return 1
+        _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || return 1
         # Submitted turn in history + empty input box + no busy footer; the empty
         # box rules out "Ready?" typed but not yet submitted.
         if echo "$_pane" | grep -qE '^❯ Ready\?[[:space:]]*$' && echo "$_pane" | grep -qE '^❯[[:space:]]*$' \
@@ -161,7 +161,7 @@ shutdown_claude_sessions() {
             fi
             # Exact match: a bare -t NAME falls back to a prefix match, so a stopped
             # project 'api' would otherwise target a running 'api-server'.
-            if ! "$TMUX_BIN" has-session -t "=$_sess" 2>/dev/null; then
+            if ! "$TMUX_BIN" has-session -t "=$_sess:" 2>/dev/null; then
                 echo "ERROR: '$_sess' is not running" >&2
                 (( _shutdown_errors++ ))
                 continue
@@ -219,7 +219,7 @@ shutdown_claude_sessions() {
             if [[ "$DRY_RUN" == "true" ]]; then
                 (( exit_count++ ))
             elif dismiss_dialog_for_exit "$session" \
-                && "$TMUX_BIN" send-keys -t "$session" -l "/exit" && "$TMUX_BIN" send-keys -t "$session" Enter; then
+                && "$TMUX_BIN" send-keys -t "=$session:" -l "/exit" && "$TMUX_BIN" send-keys -t "=$session:" Enter; then
                 (( exit_count++ ))
                 exit_sent+=("$session")
             fi
@@ -233,7 +233,7 @@ shutdown_claude_sessions() {
             while [[ $_wait -lt 20 ]]; do
                 _still_running=false
                 for _s in "${exit_sent[@]}"; do
-                    if "$TMUX_BIN" has-session -t "$_s" 2>/dev/null && claude_running_in_session "$_s"; then
+                    if "$TMUX_BIN" has-session -t "=$_s:" 2>/dev/null && claude_running_in_session "$_s"; then
                         _still_running=true
                         break
                     fi
@@ -249,9 +249,9 @@ shutdown_claude_sessions() {
     # Kill managed tmux sessions
     local kill_count=0
     for session in "${managed_list[@]}"; do
-        if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+        if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
             log "Killing tmux session '$session'"
-            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "$session" 2>/dev/null
+            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "=$session:" 2>/dev/null
             (( kill_count++ ))
         fi
     done
@@ -289,7 +289,7 @@ status_claude_sessions() {
                 active_sessions="${active_sessions}${session}
 "
                 local _dir
-                _dir=$("$TMUX_BIN" display-message -t "$session" -p '#{pane_current_path}' 2>/dev/null)
+                _dir=$("$TMUX_BIN" display-message -t "=$session:" -p '#{pane_current_path}' 2>/dev/null)
                 # Shorten home prefix
                 _dir="${_dir/#$HOME/~}"
 

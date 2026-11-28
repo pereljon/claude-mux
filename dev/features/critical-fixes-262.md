@@ -77,7 +77,7 @@ Both blocks select processes the same way. Move the selection into one helper.
 
 - Skip the whole block under `--dry-run`.
 - Match the tmux ancestor by the basename of its command.
-- Keep a process only if its first or second argument equals `$CLAUDE_BIN` (a direct run, or `node $CLAUDE_BIN`). This drops `claude-mux`, any path that merely starts with it, and other programs given the path.
+- Keep a process only if its first argument equals `$CLAUDE_BIN`, or its first argument's basename is `node` or `claude` and its second equals `$CLAUDE_BIN` (a direct run, `node $CLAUDE_BIN`, or a script re-executed as `claude`). This drops `claude-mux`, any path that merely starts with it, and other programs given the path, such as `less $CLAUDE_BIN`.
 - Skip a process whose arguments include `-p` or `--print`. CR2 names headless runs: `--autolaunch` checks `BASE_DIR` every 60 seconds and would stop a scheduled full-path `claude -p` there.
 
 ### 6. `ensure_gitignore_entry`
@@ -105,5 +105,6 @@ Remove matching hook objects one by one; then drop entries with no hooks left, a
 - 2026-11-28: ship these fixes first as 2.6.2 (user, `ok`).
 - 2026-11-28: one target form, `=NAME:`, for every tmux command. Rejected: `=NAME` where it works, because it fails for four commands.
 - 2026-11-28: keep the stray-claude migration and narrow its selection. Rejected: removing it, because npm installs, which run `node .../claude`, may depend on it. Unverified assumption: an npm-installed Claude Code keeps `$CLAUDE_BIN` visible in its arguments.
+- 2026-11-28: the second-argument match requires a `node` or `claude` first argument. The first wording matched `less $CLAUDE_BIN`, contradicting the design's own intent and test T12; found in implementation.
 - 2026-11-28: `--uninstall` keeps `permissions.defaultMode`, which `setup_default_mode` writes. Rejected: removing it, because the user may rely on the mode.
 - 2026-11-28: dropped review point 11b (a running session whose name no longer matches its folder). No requirement; not Critical.

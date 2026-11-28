@@ -53,24 +53,14 @@ launch_single_session() {
     log "=== claude-mux launch: $LAUNCH_DIR ==="
 
     # Migrate stray Claude running in this directory (not in tmux)
-    _stray_pids=$(pgrep -f "$CLAUDE_BIN" 2>/dev/null) || _stray_pids=""
-    while IFS= read -r _pid; do
-        [[ -z "$_pid" ]] && continue
-        _check_pid="$_pid"
-        _in_tmux=false
-        while [[ "$_check_pid" -gt 1 ]]; do
-            _parent_cmd=$(ps -o comm= -p "$_check_pid" 2>/dev/null) || break
-            if [[ "$_parent_cmd" == tmux* ]]; then _in_tmux=true; break; fi
-            _check_pid=$(ps -o ppid= -p "$_check_pid" 2>/dev/null | tr -d ' ') || break
-        done
-        [[ "$_in_tmux" == "true" ]] && continue
-        _cwd=$(lsof -p "$_pid" -a -d cwd -Fn 2>/dev/null | grep '^n' | cut -c2-)
-        if [[ "$_cwd" == "$LAUNCH_DIR" ]]; then
+    if [[ "$DRY_RUN" != "true" ]]; then
+        while IFS=$'\t' read -r _pid _cwd; do
+            [[ -n "$_pid" && "$_cwd" == "$LAUNCH_DIR" ]] || continue
             log "Migrating stray Claude (pid=$_pid) from $LAUNCH_DIR into tmux"
             kill -TERM "$_pid" 2>/dev/null
             sleep 2
-        fi
-    done <<< "$_stray_pids"
+        done < <(stray_claude_processes)
+    fi
 
     detect_github_ssh_accounts
     setup_default_mode "$LAUNCH_DIR"
@@ -85,19 +75,19 @@ launch_single_session() {
     fi
 
     # If session already exists with Claude running, just attach
-    if "$TMUX_BIN" has-session -t "$LAUNCH_SESSION_NAME" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$LAUNCH_SESSION_NAME:" 2>/dev/null; then
         if claude_running_in_session "$LAUNCH_SESSION_NAME"; then
             if ! is_claude_mux_session "$LAUNCH_SESSION_NAME"; then
                 log "WARN: Claiming non-managed session '$LAUNCH_SESSION_NAME' — Claude is running; assuming v1.8 upgrade"
             fi
             # Mark as claude-mux-managed (idempotent — handles v1.8 upgrades)
-            "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-managed 1 2>/dev/null
-            "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
-            "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
+            "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-managed 1 2>/dev/null
+            "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
+            "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
             write_running_marker "$LAUNCH_DIR"   # backfill auto-restore marker for live sessions
             # Re-apply protection if marker exists (handles in-place upgrade and idempotent --autolaunch)
             if [[ -f "$LAUNCH_DIR/.claudemux-protected" ]]; then
-                "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-protected 1 2>/dev/null
+                "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-protected 1 2>/dev/null
             fi
             if [[ "$NO_ATTACH" == "true" ]]; then
                 log "Session '$LAUNCH_SESSION_NAME' already running claude (--no-attach)"
@@ -116,7 +106,7 @@ launch_single_session() {
         fi
         # Claude exited from a session we own — kill, recreate
         log "Session '$LAUNCH_SESSION_NAME' exists but claude is not running — recreating"
-        "$TMUX_BIN" kill-session -t "$LAUNCH_SESSION_NAME" 2>/dev/null
+        "$TMUX_BIN" kill-session -t "=$LAUNCH_SESSION_NAME:" 2>/dev/null
     fi
 
     # Build system prompt — home session always uses auto mode
@@ -200,9 +190,9 @@ while true; do
         # Clean exit. If a restart is pending, relaunch in place (consume the option,
         # pick resume/fresh, regenerate the prompt, fire the handshake from OUTSIDE
         # this pane, loop). Home always uses auto mode.
-        _restart=\$('${TMUX_BIN}' show-option -t '${LAUNCH_SESSION_NAME}' -qv @claude-mux-restart 2>/dev/null)
+        _restart=\$('${TMUX_BIN}' show-option -t '=${LAUNCH_SESSION_NAME}:' -qv @claude-mux-restart 2>/dev/null)
         if [[ -n "\$_restart" ]]; then
-            '${TMUX_BIN}' set-option -t '${LAUNCH_SESSION_NAME}' -u @claude-mux-restart 2>/dev/null
+            '${TMUX_BIN}' set-option -t '=${LAUNCH_SESSION_NAME}:' -u @claude-mux-restart 2>/dev/null
             _resume='-c'; [[ "\$_restart" == fresh ]] && _resume=''
             if '${_esc_bin}' --print-system-prompt '${LAUNCH_SESSION_NAME}' 'auto' > "\$_prompt.new" 2>/dev/null && [[ -s "\$_prompt.new" ]]; then
                 chmod 600 "\$_prompt.new" 2>/dev/null
@@ -217,7 +207,7 @@ while true; do
         # prompt + launch script BEFORE kill-session, so SIGHUP can't interrupt cleanup
         # mid-way (trap EXIT is a backstop). For home the LaunchAgent then restarts it.
         rm -f "\$_marker" "\$_prompt" '${launch_script}'
-        '${TMUX_BIN}' kill-session -t '${LAUNCH_SESSION_NAME}' 2>/dev/null
+        '${TMUX_BIN}' kill-session -t '=${LAUNCH_SESSION_NAME}:' 2>/dev/null
         break
     fi
     # Non-zero exit (crash): leave the pane + marker (+ prompt) for the restore tick.
@@ -238,13 +228,13 @@ LAUNCH_EOF
     "$TMUX_BIN" new-session -d -s "$LAUNCH_SESSION_NAME" -c "$LAUNCH_DIR" "bash '${launch_script}'"
 
     apply_tmux_options "$LAUNCH_SESSION_NAME"
-    "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-managed 1 2>/dev/null
-    "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
-    "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-managed 1 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
 
     # Protect at launch if .claudemux-protected marker exists in working dir
     if [[ -f "$LAUNCH_DIR/.claudemux-protected" ]]; then
-        "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-protected 1 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-protected 1 2>/dev/null
         log "Session '$LAUNCH_SESSION_NAME' is protected (marker: $LAUNCH_DIR/.claudemux-protected)"
     fi
 

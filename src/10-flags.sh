@@ -3,6 +3,8 @@
 DRY_RUN=false
 COMMAND="launch"
 COMMAND_SET=false
+COMMAND_FLAG=""
+POSITIONAL_ARG=""
 TARGET_SESSION=""
 AWAIT_SESSION=""
 CONFIRM_MODEL_SESSION=""
@@ -361,6 +363,7 @@ set_command() {
         exit 1
     fi
     COMMAND="$2"
+    COMMAND_FLAG="$1"
     COMMAND_SET=true
 }
 
@@ -551,10 +554,7 @@ while [[ $# -gt 0 ]]; do
         -*)               echo "Unknown option: $1" >&2; echo >&2; usage >&2; exit 1 ;;
         *)
             # Positional arg = directory to launch in
-            if [[ "$COMMAND_SET" == "true" && "$COMMAND" != "launch" ]]; then
-                echo "ERROR: Unexpected argument '$1' — cannot combine with $COMMAND command" >&2
-                exit 1
-            fi
+            POSITIONAL_ARG="$1"
             if [[ -n "$LAUNCH_DIR" ]]; then
                 echo "Unexpected argument: $1" >&2; echo >&2; usage >&2; exit 1
             fi
@@ -563,6 +563,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Validate flag combinations
+if [[ -n "$POSITIONAL_ARG" && "$COMMAND" != "launch" ]]; then
+    echo "ERROR: Unexpected argument '$POSITIONAL_ARG' with $COMMAND_FLAG" >&2
+    exit 1
+fi
 if [[ "$NEW_CREATE_PARENTS" == "true" && "$COMMAND" != "new" ]]; then
     echo "ERROR: -p can only be used with -n" >&2
     exit 1

@@ -151,10 +151,10 @@ notify_home() {
     local msg="$1"
     log "NOTICE (home): $msg"
     [[ "$DRY_RUN" == "true" ]] && return 0
-    "$TMUX_BIN" has-session -t home 2>/dev/null || return 0
+    "$TMUX_BIN" has-session -t "=home:" 2>/dev/null || return 0
     pane_accepts_input home || return 0
-    "$TMUX_BIN" send-keys -t home -l "[claude-mux] $msg" 2>/dev/null \
-        && "$TMUX_BIN" send-keys -t home Enter 2>/dev/null
+    "$TMUX_BIN" send-keys -t "=home:" -l "[claude-mux] $msg" 2>/dev/null \
+        && "$TMUX_BIN" send-keys -t "=home:" Enter 2>/dev/null
 }
 
 # Restore walk: relaunch sessions that should be alive but whose Claude has died

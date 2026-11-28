@@ -1,41 +1,49 @@
 # ── Migrate stray Claude sessions ─────────────────────────────────────────────
-# Finds claude CLI processes not running inside tmux whose cwd is under a
-# managed project directory, SIGTERMs them, then lets the main loop resume
-# them inside tmux via claude -c.
-
-migrate_stray_sessions() {
-    [[ "$DRY_RUN" == "true" ]] && return
-
-    local pids
+# Prints "pid<TAB>cwd" for each interactive claude process outside tmux: its first
+# argument is $CLAUDE_BIN (a direct run) or its second is (node $CLAUDE_BIN), it
+# has no -p/--print (a headless run), and no ancestor's command basename starts
+# with tmux (ps reports the server by its full path, e.g. /opt/homebrew/bin/tmux).
+stray_claude_processes() {
+    local pids pid args rest first check_pid cmd in_tmux cwd
     pids=$(pgrep -f "$CLAUDE_BIN" 2>/dev/null) || return 0
-
-    local found_any=false
-
     while IFS= read -r pid; do
         [[ -z "$pid" ]] && continue
-
-        # Walk the process ancestor chain looking for tmux
-        local check_pid="$pid"
-        local in_tmux=false
+        args=$(ps -o args= -p "$pid" 2>/dev/null) || continue
+        rest="${args#* }"
+        first="${args%% *}"
+        first="${first##*/}"
+        [[ "$args" == "$CLAUDE_BIN" || "$args" == "$CLAUDE_BIN "* \
+            || ( "$args" == *" "* && ( "$first" == node || "$first" == claude ) \
+                 && ( "$rest" == "$CLAUDE_BIN" || "$rest" == "$CLAUDE_BIN "* ) ) ]] || continue
+        [[ " $args " == *" -p "* || " $args " == *" --print "* ]] && continue
+        check_pid="$pid"
+        in_tmux=false
         while [[ "$check_pid" -gt 1 ]]; do
-            local parent_cmd
-            parent_cmd=$(ps -o comm= -p "$check_pid" 2>/dev/null) || break
-            if [[ "$parent_cmd" == tmux* ]]; then
+            cmd=$(ps -o comm= -p "$check_pid" 2>/dev/null) || break
+            if [[ "${cmd##*/}" == tmux* ]]; then
                 in_tmux=true
                 break
             fi
             check_pid=$(ps -o ppid= -p "$check_pid" 2>/dev/null | tr -d ' ') || break
         done
-
         [[ "$in_tmux" == "true" ]] && continue
-
-        # Get working directory
-        local cwd
         cwd=$(lsof -p "$pid" -a -d cwd -Fn 2>/dev/null | grep '^n' | cut -c2-)
-        [[ -z "$cwd" ]] && continue
+        [[ -n "$cwd" ]] && printf '%s\t%s\n' "$pid" "$cwd"
+    done <<< "$pids"
+}
+
+# SIGTERMs stray claude processes whose cwd is under a managed project directory,
+# then lets the main loop resume them inside tmux via claude -c.
+migrate_stray_sessions() {
+    [[ "$DRY_RUN" == "true" ]] && return
+
+    local found_any=false pid cwd managed is_managed
+
+    while IFS=$'\t' read -r pid cwd; do
+        [[ -z "$pid" ]] && continue
 
         # Migrate if cwd matches any discovered project directory
-        local is_managed=false
+        is_managed=false
         for managed in "${PROJECT_DIRS[@]}"; do
             if [[ "$cwd" == "$managed" || "$cwd" == "$managed/"* ]]; then
                 is_managed=true
@@ -48,7 +56,7 @@ migrate_stray_sessions() {
         log "Migrating stray claude session (pid=$pid, cwd=$cwd) → will resume in tmux"
         kill -TERM "$pid" 2>/dev/null
         found_any=true
-    done <<< "$pids"
+    done < <(stray_claude_processes)
 
     [[ "$found_any" == "true" ]] && sleep 2
 }

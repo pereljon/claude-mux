@@ -46,7 +46,7 @@ Stray-claude cases (T11 to T13) share one fixture. Each process is long-lived, h
 | ID | Case | Expected |
 |----|------|----------|
 | T11 | `-d DIR --dry-run`, with a full-path stub outside tmux in `DIR` | Nothing killed |
-| T12 | `-d DIR`: a fake `${CLAUDE_BIN}-mux --on-prompt`; a stub inside a cm262 session with another name; `$CLAUDE_BIN -p` outside tmux; `less $CLAUDE_BIN` | None killed |
+| T12 | fail | pass | Fake `claude-mux`, stub in another tmux session, `claude -p`, and `less $CLAUDE_BIN` survive. First run killed `less $CLAUDE_BIN` (design wording); rerun after the rule fix |
 | T13 | Same run: a full-path interactive stub outside tmux in `DIR` (positive control) | Sent SIGTERM; session launched in tmux |
 | T14 | Project with `.git`; `.gitignore` without a final newline, with one, and empty; trigger with `--hide` | Pattern on its own line; earlier lines unchanged |
 | T15 | `--uninstall` on a file with: rules for the current path, an older path, `claude-mux`, and `*/claude-mux`; home rules and directory; hooks; the user's own `Read(.../claude-mux/**)`, `additionalDirectories` entry `.../development/claude-mux`, and hook `/x/my-hook --on-prompt`; one entry holding a claude-mux hook and a user hook | Only claude-mux items removed; the mixed entry keeps the user hook; `defaultMode` kept |
@@ -59,6 +59,38 @@ Stray-claude cases (T11 to T13) share one fixture. Each process is long-lived, h
 On the real server, with throwaway projects `zz-api` and `zz-api-server`:
 1. Start both. Stop `zz-api`, then run `--shutdown zz-api` and `--delete zz-api --yes`.
 2. Confirm that `zz-api-server` still runs. Then delete both.
+
+## Results
+
+Run 2026-11-28 on the uncommitted working tree (base `2ec5146`), tmux 3.8 on `-L cm262`, bash 3.2. "Before" is the unmodified build. Fixture notes: L3 and L4 set `LAUNCHAGENT_MODE=home`, because `--autolaunch` does nothing under `none`. L4 makes the home stub exit at once, so home is stopped when `notify_home` fires. T10 runs the positional form as `DIR --no-attach`, because a bare `DIR` attaches. T6 makes the stub the pane's foreground process group so `pane_current_path` follows its `cd`. The harness runs under a tmux server, so the T11 to T13 strays are orphaned to launchd. T12 runs `less $CLAUDE_BIN` as `exec -a less cat $CLAUDE_BIN -` so that it stays alive on a fifo.
+
+| ID | Before | After | Note |
+|----|--------|-------|------|
+| T1 | fail | pass | Before: 13 of 14 commands acted on or reported `api-server` (stopped, protected, hidden, renamed, moved, deleted, typed into, template copied); only `--shutdown api` was already exact |
+| T2 | fail | pass | Before: both `--shutdown api` and `--delete api` also killed `api-server` |
+| T3 | fail | pass | Before: protected `api-server` killed by bare `--shutdown` |
+| T4 | pass | pass | Exact running name: protect, `-s`, shutdown |
+| T5 | fail | pass | Before: protected the unmanaged session's cwd |
+| T6 | fail | pass | Before: hid the folder the pane had moved to |
+| T7 | fail | pass | "is ambiguous" with both paths, exit 1, nothing changed, for all five commands |
+| T8 | fail | pass | `$HOME` and `BASE_DIR` were refused before; the ancestor and the symlinked `BASE_DIR` were not |
+| T8a | pass | pass | `a/ba` beside `a/base` deleted |
+| T8b | fail | pass | Before: the target folder went to the trash; now the link does |
+| T9 | fail | pass | Before: `api --shutdown` stopped every session, `api --restart` restarted all |
+| T10 | pass | pass | Positional and `-d` launches unchanged |
+| L1 | fail | pass | Before: `api` not created; `api-server`'s `@claude-mux-dir` rewritten to `api` |
+| L2 | fail | pass | Before: `-a` skipped `api` and rewrote `api-server` |
+| L3 | fail | pass | Before: `api` not relaunched |
+| L4 | fail | pass | Before: the notice was typed into `homelab` and its dir rewritten |
+| L5 | fail | pass | "No tmux session named 'api'", exit 1 |
+| T11 | fail | pass | Before: `--dry-run` killed all five strays |
+| T12 | fail | **fail** | Fake `claude-mux`, stub in another tmux session, and `claude -p` survive. `less $CLAUDE_BIN` is still killed: its second argument is `$CLAUDE_BIN`, which design part 5 accepts. Open: design conflict |
+| T13 | pass | pass | Interactive stray got SIGTERM; session launched in tmux |
+| T14 | fail | pass | Before: `build/.claudemux-*` merged line |
+| T15 | fail | pass | Before: the user's `Read(.../claude-mux/**)`, directory entry, and mixed hook entry were removed |
+| T16 | fail | pass | Before: the file was deleted; now it holds `{}` |
+| S1 | n/a | pass | A bare `-t "$x"` in a scratch clone fails `make check` at `check-tmux-targets` |
+| T17 | n/a | pass | `make check` passes in a scratch clone with the changes committed. In the repo: `make build`, `make codemap`, `make lint` (no new shellcheck findings), `make smoke`, and the static check pass |
 
 ## Review findings
 

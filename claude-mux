@@ -116,6 +116,8 @@ TIP_MODE=daily
 DRY_RUN=false
 COMMAND="launch"
 COMMAND_SET=false
+COMMAND_FLAG=""
+POSITIONAL_ARG=""
 TARGET_SESSION=""
 AWAIT_SESSION=""
 CONFIRM_MODEL_SESSION=""
@@ -474,6 +476,7 @@ set_command() {
         exit 1
     fi
     COMMAND="$2"
+    COMMAND_FLAG="$1"
     COMMAND_SET=true
 }
 
@@ -664,10 +667,7 @@ while [[ $# -gt 0 ]]; do
         -*)               echo "Unknown option: $1" >&2; echo >&2; usage >&2; exit 1 ;;
         *)
             # Positional arg = directory to launch in
-            if [[ "$COMMAND_SET" == "true" && "$COMMAND" != "launch" ]]; then
-                echo "ERROR: Unexpected argument '$1' — cannot combine with $COMMAND command" >&2
-                exit 1
-            fi
+            POSITIONAL_ARG="$1"
             if [[ -n "$LAUNCH_DIR" ]]; then
                 echo "Unexpected argument: $1" >&2; echo >&2; usage >&2; exit 1
             fi
@@ -676,6 +676,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Validate flag combinations
+if [[ -n "$POSITIONAL_ARG" && "$COMMAND" != "launch" ]]; then
+    echo "ERROR: Unexpected argument '$POSITIONAL_ARG' with $COMMAND_FLAG" >&2
+    exit 1
+fi
 if [[ "$NEW_CREATE_PARENTS" == "true" && "$COMMAND" != "new" ]]; then
     echo "ERROR: -p can only be used with -n" >&2
     exit 1
@@ -1473,7 +1477,7 @@ do_install() {
 claude_running_in_session() {
     local session_name="$1"
     local pane_pid
-    pane_pid=$("$TMUX_BIN" display-message -t "$session_name" -p '#{pane_pid}' 2>/dev/null)
+    pane_pid=$("$TMUX_BIN" display-message -t "=$session_name:" -p '#{pane_pid}' 2>/dev/null)
     [[ -z "$pane_pid" ]] && return 1
 
     # Use ps to find children (pgrep -P is unreliable on macOS for some process types)
@@ -1541,23 +1545,23 @@ session_name_for_dir() {
 apply_tmux_options() {
     local session="$1"
     [[ "$TMUX_EXTENDED_KEYS" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" extended-keys on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" extended-keys on 2>/dev/null
     [[ -n "$TMUX_TITLE_FORMAT" ]] && {
-        "$TMUX_BIN" set-option -t "$session" set-titles on 2>/dev/null
-        "$TMUX_BIN" set-option -t "$session" set-titles-string "$TMUX_TITLE_FORMAT" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" set-titles on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" set-titles-string "$TMUX_TITLE_FORMAT" 2>/dev/null
     }
     [[ "$TMUX_MOUSE" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" mouse on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" mouse on 2>/dev/null
     [[ -n "$TMUX_HISTORY_LIMIT" ]] && \
-        "$TMUX_BIN" set-option -t "$session" history-limit "$TMUX_HISTORY_LIMIT" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" history-limit "$TMUX_HISTORY_LIMIT" 2>/dev/null
     [[ "$TMUX_CLIPBOARD" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" set-clipboard on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" set-clipboard on 2>/dev/null
     [[ -n "$TMUX_DEFAULT_TERMINAL" ]] && \
-        "$TMUX_BIN" set-option -t "$session" default-terminal "$TMUX_DEFAULT_TERMINAL" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" default-terminal "$TMUX_DEFAULT_TERMINAL" 2>/dev/null
     [[ -n "$TMUX_ESCAPE_TIME" ]] && \
-        "$TMUX_BIN" set-option -t "$session" escape-time "$TMUX_ESCAPE_TIME" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" escape-time "$TMUX_ESCAPE_TIME" 2>/dev/null
     [[ "$TMUX_MONITOR_ACTIVITY" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" monitor-activity on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" monitor-activity on 2>/dev/null
 }
 
 # Returns version line and optional update note for the system prompt.
@@ -1605,12 +1609,12 @@ get_session_mode() {
             return 1
         fi
     fi
-    if ! "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if ! "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         echo "ERROR: Session '$session' not found" >&2
         return 1
     fi
     local pane
-    pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+    pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
     local pane_tail
     pane_tail=$(echo "$pane" | tail -4)
     if echo "$pane_tail" | grep -q "bypass permissions on"; then
@@ -1696,7 +1700,7 @@ build_system_prompt() {
 
     # AGENTS.md-tree rule: only sessions whose project uses AGENTS.md carry it.
     if [[ -z "$project_dir" ]]; then
-        project_dir="$("$TMUX_BIN" show-option -t "$session_name" -qv @claude-mux-dir 2>/dev/null)"
+        project_dir="$("$TMUX_BIN" show-option -t "=$session_name:" -qv @claude-mux-dir 2>/dev/null)"
         [[ -z "$project_dir" ]] && project_dir="$(resolve_session_dir "$session_name" 2>/dev/null)"
     fi
     local agents_md_rule=""
@@ -1835,16 +1839,16 @@ ${GITHUB_SSH_INFO}"
 
 attach_to_session() {
     local session_name="$1"
-    if ! "$TMUX_BIN" has-session -t "$session_name" 2>/dev/null; then
+    if ! "$TMUX_BIN" has-session -t "=$session_name:" 2>/dev/null; then
         echo "No tmux session named '$session_name'" >&2
         echo "Run 'claude-mux -l' to see available sessions." >&2
         exit 1
     fi
     # $TMUX_PANE is set by tmux in child processes — use it to detect if we're inside tmux
     if [[ -n "${TMUX_PANE:-}" ]]; then
-        exec "$TMUX_BIN" switch-client -t "$session_name"
+        exec "$TMUX_BIN" switch-client -t "=$session_name:"
     else
-        exec "$TMUX_BIN" attach-session -t "$session_name"
+        exec "$TMUX_BIN" attach-session -t "=$session_name:"
     fi
 }
 
@@ -1968,7 +1972,7 @@ is_managed_session() {
 is_protected_session() {
     local session="$1"
     local marker
-    marker=$("$TMUX_BIN" show-options -t "$session" -v @claude-mux-protected 2>/dev/null)
+    marker=$("$TMUX_BIN" show-options -t "=$session:" -v @claude-mux-protected 2>/dev/null)
     [[ "$marker" == "1" ]]
 }
 
@@ -1978,7 +1982,7 @@ is_protected_session() {
 is_claude_mux_session() {
     local session="$1"
     local marker
-    marker=$("$TMUX_BIN" show-options -t "$session" -v @claude-mux-managed 2>/dev/null)
+    marker=$("$TMUX_BIN" show-options -t "=$session:" -v @claude-mux-managed 2>/dev/null)
     [[ "$marker" == "1" ]]
 }
 
@@ -1991,7 +1995,7 @@ shutdown_single_session() {
     # callers pass true so a crash mid-restart leaves the marker for auto-restore to
     # recover from. Shutdown callers omit it (intent to stop -> remove the marker).
     local preserve_marker="${3:-false}"
-    if ! "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if ! "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         log "No tmux session named '$session'"
         echo "See $LOG_FILE for details" >&2
         return 1
@@ -2011,20 +2015,20 @@ shutdown_single_session() {
         log "Sending /exit to session '$session'"
         # No /exit sent means nothing to wait for: fall through to the kill.
         if [[ "$DRY_RUN" != "true" ]] && dismiss_dialog_for_exit "$session" \
-            && "$TMUX_BIN" send-keys -t "$session" -l "/exit" && "$TMUX_BIN" send-keys -t "$session" Enter; then
+            && "$TMUX_BIN" send-keys -t "=$session:" -l "/exit" && "$TMUX_BIN" send-keys -t "=$session:" Enter; then
             # Poll until Claude exits (max 10s, check every 0.5s)
             _wait=0
             while [[ $_wait -lt 20 ]]; do
-                "$TMUX_BIN" has-session -t "$session" 2>/dev/null && claude_running_in_session "$session" || break
+                "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null && claude_running_in_session "$session" || break
                 sleep 0.5
                 (( _wait++ ))
             done
             [[ $_wait -ge 20 ]] && log "WARN: Claude in '$session' did not exit within 10s"
         fi
     fi
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         log "Killing tmux session '$session'"
-        [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "$session" 2>/dev/null
+        [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "=$session:" 2>/dev/null
     fi
 }
 
@@ -2044,15 +2048,15 @@ clear_session_for_fresh() {
         return 0
     fi
     local _pane _w
-    _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+    _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
     # Scope busy scans to the bottom 4 lines so transcript text can't match.
     if echo "$_pane" | tail -4 | grep -q "esc to interrupt"; then
         log "Session '$session' is busy; interrupting before /clear"
-        "$TMUX_BIN" send-keys -t "$session" Escape
+        "$TMUX_BIN" send-keys -t "=$session:" Escape
         _w=0
         while [[ $_w -lt 20 ]]; do
             sleep 0.5
-            _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+            _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
             echo "$_pane" | tail -4 | grep -q "esc to interrupt" || break
             (( _w++ ))
         done
@@ -2060,14 +2064,14 @@ clear_session_for_fresh() {
     fi
     pane_input_empty "$session" || { log "WARN: '$session' has no empty input row (dialog or unsent text); not sending /clear"; return 1; }
     log "Sending /clear to session '$session'"
-    "$TMUX_BIN" send-keys -t "$session" -l "/clear" && "$TMUX_BIN" send-keys -t "$session" Enter
+    "$TMUX_BIN" send-keys -t "=$session:" -l "/clear" && "$TMUX_BIN" send-keys -t "=$session:" Enter
     # The handshake reply's wording varies ("Session ready!", "Ready. What's the task?"),
     # so key on our own "Ready?" turn plus an idle pane, never on the reply text.
     # Phase 1: wait for the screen to repaint (any earlier "Ready?" turn gone).
     _w=0
     while [[ $_w -lt 30 ]]; do
         sleep 0.5
-        _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+        _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
         echo "$_pane" | grep -qE '^❯ Ready\?[[:space:]]*$' || break
         (( _w++ ))
     done
@@ -2078,7 +2082,7 @@ clear_session_for_fresh() {
     _w=0; local _idle=0
     while [[ $_w -lt 120 ]]; do
         sleep 0.5
-        _pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || return 1
+        _pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || return 1
         # Submitted turn in history + empty input box + no busy footer; the empty
         # box rules out "Ready?" typed but not yet submitted.
         if echo "$_pane" | grep -qE '^❯ Ready\?[[:space:]]*$' && echo "$_pane" | grep -qE '^❯[[:space:]]*$' \
@@ -2125,7 +2129,7 @@ shutdown_claude_sessions() {
             fi
             # Exact match: a bare -t NAME falls back to a prefix match, so a stopped
             # project 'api' would otherwise target a running 'api-server'.
-            if ! "$TMUX_BIN" has-session -t "=$_sess" 2>/dev/null; then
+            if ! "$TMUX_BIN" has-session -t "=$_sess:" 2>/dev/null; then
                 echo "ERROR: '$_sess' is not running" >&2
                 (( _shutdown_errors++ ))
                 continue
@@ -2183,7 +2187,7 @@ shutdown_claude_sessions() {
             if [[ "$DRY_RUN" == "true" ]]; then
                 (( exit_count++ ))
             elif dismiss_dialog_for_exit "$session" \
-                && "$TMUX_BIN" send-keys -t "$session" -l "/exit" && "$TMUX_BIN" send-keys -t "$session" Enter; then
+                && "$TMUX_BIN" send-keys -t "=$session:" -l "/exit" && "$TMUX_BIN" send-keys -t "=$session:" Enter; then
                 (( exit_count++ ))
                 exit_sent+=("$session")
             fi
@@ -2197,7 +2201,7 @@ shutdown_claude_sessions() {
             while [[ $_wait -lt 20 ]]; do
                 _still_running=false
                 for _s in "${exit_sent[@]}"; do
-                    if "$TMUX_BIN" has-session -t "$_s" 2>/dev/null && claude_running_in_session "$_s"; then
+                    if "$TMUX_BIN" has-session -t "=$_s:" 2>/dev/null && claude_running_in_session "$_s"; then
                         _still_running=true
                         break
                     fi
@@ -2213,9 +2217,9 @@ shutdown_claude_sessions() {
     # Kill managed tmux sessions
     local kill_count=0
     for session in "${managed_list[@]}"; do
-        if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+        if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
             log "Killing tmux session '$session'"
-            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "$session" 2>/dev/null
+            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" kill-session -t "=$session:" 2>/dev/null
             (( kill_count++ ))
         fi
     done
@@ -2253,7 +2257,7 @@ status_claude_sessions() {
                 active_sessions="${active_sessions}${session}
 "
                 local _dir
-                _dir=$("$TMUX_BIN" display-message -t "$session" -p '#{pane_current_path}' 2>/dev/null)
+                _dir=$("$TMUX_BIN" display-message -t "=$session:" -p '#{pane_current_path}' 2>/dev/null)
                 # Shorten home prefix
                 _dir="${_dir/#$HOME/~}"
 
@@ -2482,6 +2486,8 @@ ensure_gitignore_entry() {
         return 0
     fi
     [[ "$DRY_RUN" == "true" ]] && { log "Would add '$pattern' to $gi"; return 0; }
+    # Without a final newline the pattern would merge into the last line.
+    [[ -s "$gi" && -n "$(tail -c 1 "$gi")" ]] && printf '\n' >> "$gi"
     printf '%s\n' "$pattern" >> "$gi"
     log "Added '$pattern' to $gi"
 }
@@ -2558,9 +2564,9 @@ restore_state_clear() {
 # the stored option is authoritative for marker removal.
 session_marker_dir() {
     local s="$1" d
-    d=$("$TMUX_BIN" show-options -t "$s" -v @claude-mux-dir 2>/dev/null)
+    d=$("$TMUX_BIN" show-options -t "=$s:" -v @claude-mux-dir 2>/dev/null)
     [[ -n "$d" ]] && { printf '%s\n' "$d"; return 0; }
-    "$TMUX_BIN" display-message -t "$s" -p '#{pane_current_path}' 2>/dev/null
+    "$TMUX_BIN" display-message -t "=$s:" -p '#{pane_current_path}' 2>/dev/null
 }
 
 # Single predicate shared by the restore walk and the -l status logic, so the
@@ -2595,8 +2601,10 @@ autorestore_status() {
 # Resolve a session name to its project directory.
 # No arg: uses the calling tmux session.
 # "home": always BASE_DIR.
-# Running session: directory from tmux.
-# Idle project: scans PROJECT_DIRS by basename match.
+# Otherwise: the @claude-mux-dir of a managed session with exactly that name, plus
+# every discovered or hidden project with that session name. A pane's current
+# directory is never used: it follows whatever the foreground process cd'd into.
+# Candidates are compared by physical path; none or more than one is an error.
 resolve_session_dir() {
     local name="${1:-}"
     if [[ -z "$name" ]]; then
@@ -2612,25 +2620,34 @@ resolve_session_dir() {
         echo "$BASE_DIR"
         return 0
     fi
-    if "$TMUX_BIN" has-session -t "$name" 2>/dev/null; then
-        local _dir
-        _dir=$("$TMUX_BIN" display-message -t "$name" -p '#{pane_current_path}' 2>/dev/null)
-        if [[ -n "$_dir" && -d "$_dir" ]]; then
-            echo "$_dir"
-            return 0
-        fi
+    local _cands=() _matches=() _phys=() _d _p _q _dup
+    if is_claude_mux_session "$name"; then
+        _d=$("$TMUX_BIN" show-options -t "=$name:" -v @claude-mux-dir 2>/dev/null)
+        [[ -n "$_d" ]] && _cands+=("$_d")
     fi
     discover_projects
-    local _proj _sname
-    for _proj in "${PROJECT_DIRS[@]}" "${HIDDEN_PROJECT_DIRS[@]+"${HIDDEN_PROJECT_DIRS[@]}"}"; do
-        _sname=$(session_name_for_dir "$_proj")
-        if [[ "$_sname" == "$name" ]]; then
-            echo "$_proj"
-            return 0
-        fi
+    for _d in "${PROJECT_DIRS[@]}" "${HIDDEN_PROJECT_DIRS[@]+"${HIDDEN_PROJECT_DIRS[@]}"}"; do
+        [[ "$(session_name_for_dir "$_d")" == "$name" ]] && _cands+=("$_d")
     done
-    echo "ERROR: Cannot resolve session '$name'" >&2
-    return 1
+    for _d in "${_cands[@]+"${_cands[@]}"}"; do
+        _p=$(cd "$_d" 2>/dev/null && pwd -P) || continue
+        _dup=false
+        for _q in "${_phys[@]+"${_phys[@]}"}"; do
+            [[ "$_q" == "$_p" ]] && { _dup=true; break; }
+        done
+        [[ "$_dup" == "true" ]] && continue
+        _matches+=("$_d"); _phys+=("$_p")
+    done
+    if [[ ${#_matches[@]} -eq 0 ]]; then
+        echo "ERROR: Cannot resolve session '$name'" >&2
+        return 1
+    fi
+    if [[ ${#_matches[@]} -gt 1 ]]; then
+        echo "ERROR: Session name '$name' is ambiguous; it matches:" >&2
+        printf '  %s\n' "${_matches[@]}" >&2
+        return 1
+    fi
+    echo "${_matches[0]}"
 }
 
 # Hide a project from claude-mux listings by creating .claudemux-ignore.
@@ -2702,8 +2719,8 @@ protect_command() {
     # Set the runtime tmux marker unconditionally (even if already_protected=true).
     # A session launched before the marker file existed won't have the runtime option set,
     # so running --protect again on an already-protected dir ensures the session is current.
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
-        "$TMUX_BIN" set-option -t "$session" @claude-mux-protected 1 >/dev/null 2>&1
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
+        "$TMUX_BIN" set-option -t "=$session:" @claude-mux-protected 1 >/dev/null 2>&1
     fi
 
     if [[ "$already_protected" == "true" ]]; then
@@ -2739,8 +2756,8 @@ unprotect_command() {
     fi
 
     # If a tmux session for this dir is currently running, also unset the runtime marker
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
-        "$TMUX_BIN" set-option -u -t "$session" @claude-mux-protected >/dev/null 2>&1
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
+        "$TMUX_BIN" set-option -u -t "=$session:" @claude-mux-protected >/dev/null 2>&1
     fi
 
     if [[ "$was_protected" == "true" ]]; then
@@ -2774,7 +2791,7 @@ move_to_trash() {
 
 # Move a project folder to the system trash. Pre-flight checks:
 # - Path must resolve under $HOME (so mv to ~/.Trash is same-filesystem)
-# - Refuse $HOME and $BASE_DIR
+# - Refuse $HOME, $BASE_DIR, and any folder that contains $BASE_DIR
 # - Honor protection unless --force
 # - Shut down running session (with --force) before moving
 # - Confirm via TTY prompt unless --yes (or non-TTY in conversational use)
@@ -2796,15 +2813,24 @@ delete_command() {
         return 1
     fi
 
-    # Resolve to absolute path with no trailing component issues
-    local abs
+    # abs is the logical path (a symlinked project moves the link, not its
+    # target); the refusals compare physical paths so a symlink cannot dodge them.
+    local abs phys home_p base_p
     abs="$(cd "$dir" && pwd)" || { echo "ERROR: Cannot resolve '$dir'" >&2; return 1; }
+    phys="$(cd "$dir" && pwd -P)" || { echo "ERROR: Cannot resolve '$dir'" >&2; return 1; }
+    home_p="$(cd "$HOME" 2>/dev/null && pwd -P)" || home_p="$HOME"
+    base_p="$(cd "$BASE_DIR" 2>/dev/null && pwd -P)" || base_p="$BASE_DIR"
 
-    # Refuse $HOME or any path not under $HOME
-    if [[ "$abs" == "$HOME" ]]; then
+    if [[ "$phys/" == "$home_p/" ]]; then
         echo "ERROR: refusing to delete \$HOME" >&2
         return 1
     fi
+    if [[ "$base_p/" == "$phys/"* ]]; then
+        echo "ERROR: refusing to delete the base directory ($BASE_DIR) or a folder that contains it" >&2
+        return 1
+    fi
+
+    # Refuse any path not under $HOME
     case "$abs/" in
         "$HOME"/*) ;;
         *)
@@ -2812,14 +2838,6 @@ delete_command() {
             echo "       Path '$abs' is outside. Use Finder or rm manually." >&2
             return 1 ;;
     esac
-
-    # Refuse $BASE_DIR
-    local base_abs
-    base_abs="$(cd "$BASE_DIR" 2>/dev/null && pwd)" || base_abs="$BASE_DIR"
-    if [[ "$abs" == "$base_abs" ]]; then
-        echo "ERROR: refusing to delete base directory ($BASE_DIR)" >&2
-        return 1
-    fi
 
     # Honor protection
     local marker="$abs/.claudemux-protected"
@@ -2845,7 +2863,7 @@ delete_command() {
     [[ "$DRY_RUN" == "true" ]] && { echo "Would delete: $abs"; return 0; }
 
     # Shut down running session (force=true, since we're proceeding with destructive action)
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         log "Shutting down session '$session' before deleting project"
         shutdown_single_session "$session" "true" >/dev/null 2>&1 || true
         # Brief wait for tmux to release the path
@@ -3166,7 +3184,7 @@ detect_github_ssh_accounts() {
 # (so: not a numbered option).
 pane_accepts_input() {
     local _pane
-    _pane=$("$TMUX_BIN" capture-pane -t "$1" -p 2>/dev/null) || return 1
+    _pane=$("$TMUX_BIN" capture-pane -t "=$1:" -p 2>/dev/null) || return 1
     echo "$_pane" | tail -8 | awk '_r && /^(❯|> )/ && !/^(❯|>) [0-9]+\./ { _f = 1 } { _r = /^─/ } END { exit !_f }'
 }
 
@@ -3174,7 +3192,7 @@ pane_accepts_input() {
 # draft would append to it and submit the draft as a prompt.
 pane_input_empty() {
     local _pane
-    _pane=$("$TMUX_BIN" capture-pane -t "$1" -p 2>/dev/null) || return 1
+    _pane=$("$TMUX_BIN" capture-pane -t "=$1:" -p 2>/dev/null) || return 1
     echo "$_pane" | tail -8 | awk '_r && /^(❯|>)[[:space:]]*$/ { _f = 1 } { _r = /^─/ } END { exit !_f }'
 }
 
@@ -3185,7 +3203,7 @@ dismiss_dialog_for_exit() {
     local session="$1" _w=0
     pane_accepts_input "$session" && return 0
     log "Session '$session' has no input row; sending Escape before /exit"
-    "$TMUX_BIN" send-keys -t "$session" Escape 2>/dev/null
+    "$TMUX_BIN" send-keys -t "=$session:" Escape 2>/dev/null
     while [[ $_w -lt 4 ]]; do
         sleep 0.5
         pane_accepts_input "$session" && return 0
@@ -3202,7 +3220,7 @@ send_ready_handshake() {
         log "WARN: '$session' has no input row; not sending Ready?"
         return 1
     fi
-    "$TMUX_BIN" send-keys -t "$session" -l "Ready?" 2>/dev/null && "$TMUX_BIN" send-keys -t "$session" Enter 2>/dev/null
+    "$TMUX_BIN" send-keys -t "=$session:" -l "Ready?" 2>/dev/null && "$TMUX_BIN" send-keys -t "=$session:" Enter 2>/dev/null
 }
 
 # Wait until a session is genuinely ready for input, not merely showing the ❯
@@ -3221,7 +3239,7 @@ poll_until_ready() {
     while :; do
         (( $(date +%s) - start >= timeout )) && return 1
         sleep 0.5
-        pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || continue
+        pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || continue
         # Pre-ready auto-accepts (the user's own projects). Scope to the bottom of
         # the pane so matching text in transcript history can't trigger a spurious
         # keypress during a long resume.
@@ -3233,9 +3251,9 @@ poll_until_ready() {
         # and looks like a launch failure with no error output.
         if echo "$pane_tail" | grep -q "Yes, I trust this folder"; then
             log "Auto-accepting trust prompt for '$session'"
-            "$TMUX_BIN" send-keys -t "$session" Down
+            "$TMUX_BIN" send-keys -t "=$session:" Down
             sleep 1
-            "$TMUX_BIN" send-keys -t "$session" Enter
+            "$TMUX_BIN" send-keys -t "=$session:" Enter
             sleep 2
             continue   # a bypassPermissions warning may follow immediately
         fi
@@ -3243,9 +3261,9 @@ poll_until_ready() {
         # Down to option 2, wait 1s for the UI to register, then Enter.
         if echo "$pane_tail" | grep -qi "yes.*accept"; then
             log "Auto-accepting bypassPermissions warning for '$session'"
-            "$TMUX_BIN" send-keys -t "$session" Down
+            "$TMUX_BIN" send-keys -t "=$session:" Down
             sleep 1
-            "$TMUX_BIN" send-keys -t "$session" Enter
+            "$TMUX_BIN" send-keys -t "=$session:" Enter
             sleep 2
             continue
         fi
@@ -3256,7 +3274,7 @@ poll_until_ready() {
         # Quiescence: confirm with a second capture ≥1.1s later, both normalized.
         snap1=$(printf '%s' "$pane" | sed 's/[[:space:]]*$//')
         sleep 1.2
-        snap2=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || continue   # capture failed → retry
+        snap2=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || continue   # capture failed → retry
         snap2=$(printf '%s' "$snap2" | sed 's/[[:space:]]*$//')
         echo "$snap2" | tail -4 | grep -q "esc to interrupt" && continue   # became busy again
         # Require non-empty + identical, so two failed/empty captures can't read as ready.
@@ -3279,7 +3297,7 @@ poll_until_ready() {
 await_ready_handshake() {
     local session="$1"
     [[ -z "$session" ]] && return 1
-    "$TMUX_BIN" set-option -t "$session" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$session:" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
     poll_until_ready "$session" || true
     send_ready_handshake "$session" || spawn_ready_handshake_monitor "$session" "Launch"
 }
@@ -3296,7 +3314,7 @@ confirm_model_switch() {
     local session="$1"
     [[ -z "$session" ]] && return 0
     # Dead-session early-exit so a missing pane doesn't spin the full window.
-    "$TMUX_BIN" has-session -t "$session" 2>/dev/null || return 0
+    "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null || return 0
     # Single-confirmer lock: only ONE confirmer per session may run at a time.
     # Two overlapping `/model <id>` sends to the same session would otherwise
     # spawn two confirmers that both match the dialog before either keys Enter;
@@ -3317,8 +3335,8 @@ confirm_model_switch() {
     start=$(date +%s)
     while (( $(date +%s) - start < 30 )); do
         sleep 0.4
-        pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || {
-            "$TMUX_BIN" has-session -t "$session" 2>/dev/null || return 0
+        pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || {
+            "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null || return 0
             continue
         }
         tail12=$(printf '%s\n' "$pane" | tail -12)
@@ -3332,14 +3350,14 @@ confirm_model_switch() {
         printf '%s\n' "$tail12" | tail -6 | grep -q '❯.*Yes, switch to' || continue
         # Positive match: option 1 ("Yes, switch to …") is pre-highlighted, so a single
         # Enter confirms it. Send exactly ONCE.
-        "$TMUX_BIN" send-keys -t "$session" Enter
+        "$TMUX_BIN" send-keys -t "=$session:" Enter
         # Best-effort verify it cleared (~2s). Never re-key regardless of the result:
         # on a slow redraw (or a lingering transcript quote) we still exit, never a
         # second Enter (which would submit an empty prompt).
         vstart=$(date +%s)
         while (( $(date +%s) - vstart < 2 )); do
             sleep 0.4
-            pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || break
+            pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || break
             printf '%s\n' "$pane" | tail -12 | grep -q "Switch model?" || break
         done
         return 0
@@ -3363,12 +3381,12 @@ restart_caller_in_place() {
         log "WARN: '$session' has no input row; skipping in-place restart"
         return 1
     fi
-    if ! "$TMUX_BIN" set-option -t "$session" @claude-mux-restart "$_val" 2>/dev/null; then
+    if ! "$TMUX_BIN" set-option -t "=$session:" @claude-mux-restart "$_val" 2>/dev/null; then
         log "WARN: could not set @claude-mux-restart on caller '$session'; skipping in-place restart"
         return 1
     fi
     log "Restarting caller session '$session' in place (@claude-mux-restart=$_val); sending /exit"
-    "$TMUX_BIN" send-keys -t "$session" -l "/exit" 2>/dev/null && "$TMUX_BIN" send-keys -t "$session" Enter 2>/dev/null
+    "$TMUX_BIN" send-keys -t "=$session:" -l "/exit" 2>/dev/null && "$TMUX_BIN" send-keys -t "=$session:" Enter 2>/dev/null
 }
 
 # Restart a list of running sessions. Args: $1 = newline-separated "name|dir"
@@ -3489,7 +3507,7 @@ create_claude_session() {
         return 1
     fi
 
-    if "$TMUX_BIN" has-session -t "$session_name" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$session_name:" 2>/dev/null; then
         # Collision guard: refuse to touch sessions not created by claude-mux.
         # Exception: unmanaged sessions with Claude running are claimed with a warning (v1.8 upgrade path).
         if ! is_claude_mux_session "$session_name"; then
@@ -3506,9 +3524,9 @@ create_claude_session() {
         # If the pane is at a shell prompt (claude exited), relaunch.
         if claude_running_in_session "$session_name"; then
             # Mark as claude-mux-managed (idempotent — handles v1.8 upgrades)
-            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" set-option -t "$session_name" @claude-mux-managed 1 2>/dev/null
-            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" set-option -t "$session_name" @claude-mux-dir "$working_dir" 2>/dev/null
-            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" set-option -t "$session_name" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
+            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" set-option -t "=$session_name:" @claude-mux-managed 1 2>/dev/null
+            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" set-option -t "=$session_name:" @claude-mux-dir "$working_dir" 2>/dev/null
+            [[ "$DRY_RUN" != "true" ]] && "$TMUX_BIN" set-option -t "=$session_name:" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
             write_running_marker "$working_dir"   # backfill auto-restore marker for live sessions
             log "Session '$session_name' already running claude, skipping"
             return
@@ -3520,14 +3538,14 @@ create_claude_session() {
 
     [[ "$DRY_RUN" == "true" ]] && return
 
-    if ! "$TMUX_BIN" has-session -t "$session_name" 2>/dev/null; then
+    if ! "$TMUX_BIN" has-session -t "=$session_name:" 2>/dev/null; then
         "$TMUX_BIN" new-session -d -s "$session_name" -c "$working_dir"
     fi
 
     apply_tmux_options "$session_name"
-    "$TMUX_BIN" set-option -t "$session_name" @claude-mux-managed 1 2>/dev/null
-    "$TMUX_BIN" set-option -t "$session_name" @claude-mux-dir "$working_dir" 2>/dev/null
-    "$TMUX_BIN" set-option -t "$session_name" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$session_name:" @claude-mux-managed 1 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$session_name:" @claude-mux-dir "$working_dir" 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$session_name:" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
 
     # Build system prompt — pass permission mode so Claude reports it in the ready response
     local tmux_prompt
@@ -3624,9 +3642,9 @@ while true; do
         # place instead of tearing down: consume the option, pick resume/fresh,
         # regenerate the prompt with the current injection, fire the ready handshake
         # from OUTSIDE this pane (this pane is busy relaunching claude), and loop.
-        _restart=\$('${TMUX_BIN}' show-option -t '${session_name}' -qv @claude-mux-restart 2>/dev/null)
+        _restart=\$('${TMUX_BIN}' show-option -t '=${session_name}:' -qv @claude-mux-restart 2>/dev/null)
         if [[ -n "\$_restart" ]]; then
-            '${TMUX_BIN}' set-option -t '${session_name}' -u @claude-mux-restart 2>/dev/null
+            '${TMUX_BIN}' set-option -t '=${session_name}:' -u @claude-mux-restart 2>/dev/null
             _resume='-c'; [[ "\$_restart" == fresh ]] && _resume=''
             if '${_esc_bin}' --print-system-prompt '${session_name}' '${perm_flag_value}' > "\$_prompt.new" 2>/dev/null && [[ -s "\$_prompt.new" ]]; then
                 chmod 600 "\$_prompt.new" 2>/dev/null
@@ -3642,7 +3660,7 @@ while true; do
         # mid-way (rm runs sequentially first; trap EXIT is a harmless backstop). Then
         # tear down the tmux session so it does not linger as a shell prompt.
         rm -f "\$_marker" "\$_prompt" '${launch_script}'
-        '${TMUX_BIN}' kill-session -t '${session_name}' 2>/dev/null
+        '${TMUX_BIN}' kill-session -t '=${session_name}:' 2>/dev/null
         break
     fi
     # Non-zero exit (crash): leave the pane + marker (+ prompt) so the restore tick
@@ -3656,7 +3674,7 @@ LAUNCH_EOF
     # clean exit still leaves intent-to-be-alive recorded.
     write_running_marker "$working_dir"
 
-    if ! { "$TMUX_BIN" send-keys -t "$session_name" -l "bash '${launch_script}'" && "$TMUX_BIN" send-keys -t "$session_name" Enter; } 2>/dev/null; then
+    if ! { "$TMUX_BIN" send-keys -t "=$session_name:" -l "bash '${launch_script}'" && "$TMUX_BIN" send-keys -t "=$session_name:" Enter; } 2>/dev/null; then
         log "WARN: send-keys failed for '$session_name', cleaning up temp script"
         rm -f "$launch_script" "$prompt_file"
         return
@@ -3678,7 +3696,7 @@ LAUNCH_EOF
 
     # Protect at launch if .claudemux-protected marker exists in working dir
     if [[ -f "$working_dir/.claudemux-protected" ]]; then
-        "$TMUX_BIN" set-option -t "$session_name" @claude-mux-protected 1 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session_name:" @claude-mux-protected 1 2>/dev/null
     fi
 
     # Delay between sessions during -a launches to avoid RC registration issues
@@ -3688,43 +3706,51 @@ LAUNCH_EOF
 }
 
 # ── Migrate stray Claude sessions ─────────────────────────────────────────────
-# Finds claude CLI processes not running inside tmux whose cwd is under a
-# managed project directory, SIGTERMs them, then lets the main loop resume
-# them inside tmux via claude -c.
-
-migrate_stray_sessions() {
-    [[ "$DRY_RUN" == "true" ]] && return
-
-    local pids
+# Prints "pid<TAB>cwd" for each interactive claude process outside tmux: its first
+# argument is $CLAUDE_BIN (a direct run) or its second is (node $CLAUDE_BIN), it
+# has no -p/--print (a headless run), and no ancestor's command basename starts
+# with tmux (ps reports the server by its full path, e.g. /opt/homebrew/bin/tmux).
+stray_claude_processes() {
+    local pids pid args rest first check_pid cmd in_tmux cwd
     pids=$(pgrep -f "$CLAUDE_BIN" 2>/dev/null) || return 0
-
-    local found_any=false
-
     while IFS= read -r pid; do
         [[ -z "$pid" ]] && continue
-
-        # Walk the process ancestor chain looking for tmux
-        local check_pid="$pid"
-        local in_tmux=false
+        args=$(ps -o args= -p "$pid" 2>/dev/null) || continue
+        rest="${args#* }"
+        first="${args%% *}"
+        first="${first##*/}"
+        [[ "$args" == "$CLAUDE_BIN" || "$args" == "$CLAUDE_BIN "* \
+            || ( "$args" == *" "* && ( "$first" == node || "$first" == claude ) \
+                 && ( "$rest" == "$CLAUDE_BIN" || "$rest" == "$CLAUDE_BIN "* ) ) ]] || continue
+        [[ " $args " == *" -p "* || " $args " == *" --print "* ]] && continue
+        check_pid="$pid"
+        in_tmux=false
         while [[ "$check_pid" -gt 1 ]]; do
-            local parent_cmd
-            parent_cmd=$(ps -o comm= -p "$check_pid" 2>/dev/null) || break
-            if [[ "$parent_cmd" == tmux* ]]; then
+            cmd=$(ps -o comm= -p "$check_pid" 2>/dev/null) || break
+            if [[ "${cmd##*/}" == tmux* ]]; then
                 in_tmux=true
                 break
             fi
             check_pid=$(ps -o ppid= -p "$check_pid" 2>/dev/null | tr -d ' ') || break
         done
-
         [[ "$in_tmux" == "true" ]] && continue
-
-        # Get working directory
-        local cwd
         cwd=$(lsof -p "$pid" -a -d cwd -Fn 2>/dev/null | grep '^n' | cut -c2-)
-        [[ -z "$cwd" ]] && continue
+        [[ -n "$cwd" ]] && printf '%s\t%s\n' "$pid" "$cwd"
+    done <<< "$pids"
+}
+
+# SIGTERMs stray claude processes whose cwd is under a managed project directory,
+# then lets the main loop resume them inside tmux via claude -c.
+migrate_stray_sessions() {
+    [[ "$DRY_RUN" == "true" ]] && return
+
+    local found_any=false pid cwd managed is_managed
+
+    while IFS=$'\t' read -r pid cwd; do
+        [[ -z "$pid" ]] && continue
 
         # Migrate if cwd matches any discovered project directory
-        local is_managed=false
+        is_managed=false
         for managed in "${PROJECT_DIRS[@]}"; do
             if [[ "$cwd" == "$managed" || "$cwd" == "$managed/"* ]]; then
                 is_managed=true
@@ -3737,7 +3763,7 @@ migrate_stray_sessions() {
         log "Migrating stray claude session (pid=$pid, cwd=$cwd) → will resume in tmux"
         kill -TERM "$pid" 2>/dev/null
         found_any=true
-    done <<< "$pids"
+    done < <(stray_claude_processes)
 
     [[ "$found_any" == "true" ]] && sleep 2
 }
@@ -4670,24 +4696,14 @@ launch_single_session() {
     log "=== claude-mux launch: $LAUNCH_DIR ==="
 
     # Migrate stray Claude running in this directory (not in tmux)
-    _stray_pids=$(pgrep -f "$CLAUDE_BIN" 2>/dev/null) || _stray_pids=""
-    while IFS= read -r _pid; do
-        [[ -z "$_pid" ]] && continue
-        _check_pid="$_pid"
-        _in_tmux=false
-        while [[ "$_check_pid" -gt 1 ]]; do
-            _parent_cmd=$(ps -o comm= -p "$_check_pid" 2>/dev/null) || break
-            if [[ "$_parent_cmd" == tmux* ]]; then _in_tmux=true; break; fi
-            _check_pid=$(ps -o ppid= -p "$_check_pid" 2>/dev/null | tr -d ' ') || break
-        done
-        [[ "$_in_tmux" == "true" ]] && continue
-        _cwd=$(lsof -p "$_pid" -a -d cwd -Fn 2>/dev/null | grep '^n' | cut -c2-)
-        if [[ "$_cwd" == "$LAUNCH_DIR" ]]; then
+    if [[ "$DRY_RUN" != "true" ]]; then
+        while IFS=$'\t' read -r _pid _cwd; do
+            [[ -n "$_pid" && "$_cwd" == "$LAUNCH_DIR" ]] || continue
             log "Migrating stray Claude (pid=$_pid) from $LAUNCH_DIR into tmux"
             kill -TERM "$_pid" 2>/dev/null
             sleep 2
-        fi
-    done <<< "$_stray_pids"
+        done < <(stray_claude_processes)
+    fi
 
     detect_github_ssh_accounts
     setup_default_mode "$LAUNCH_DIR"
@@ -4702,19 +4718,19 @@ launch_single_session() {
     fi
 
     # If session already exists with Claude running, just attach
-    if "$TMUX_BIN" has-session -t "$LAUNCH_SESSION_NAME" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$LAUNCH_SESSION_NAME:" 2>/dev/null; then
         if claude_running_in_session "$LAUNCH_SESSION_NAME"; then
             if ! is_claude_mux_session "$LAUNCH_SESSION_NAME"; then
                 log "WARN: Claiming non-managed session '$LAUNCH_SESSION_NAME' — Claude is running; assuming v1.8 upgrade"
             fi
             # Mark as claude-mux-managed (idempotent — handles v1.8 upgrades)
-            "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-managed 1 2>/dev/null
-            "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
-            "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
+            "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-managed 1 2>/dev/null
+            "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
+            "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
             write_running_marker "$LAUNCH_DIR"   # backfill auto-restore marker for live sessions
             # Re-apply protection if marker exists (handles in-place upgrade and idempotent --autolaunch)
             if [[ -f "$LAUNCH_DIR/.claudemux-protected" ]]; then
-                "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-protected 1 2>/dev/null
+                "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-protected 1 2>/dev/null
             fi
             if [[ "$NO_ATTACH" == "true" ]]; then
                 log "Session '$LAUNCH_SESSION_NAME' already running claude (--no-attach)"
@@ -4733,7 +4749,7 @@ launch_single_session() {
         fi
         # Claude exited from a session we own — kill, recreate
         log "Session '$LAUNCH_SESSION_NAME' exists but claude is not running — recreating"
-        "$TMUX_BIN" kill-session -t "$LAUNCH_SESSION_NAME" 2>/dev/null
+        "$TMUX_BIN" kill-session -t "=$LAUNCH_SESSION_NAME:" 2>/dev/null
     fi
 
     # Build system prompt — home session always uses auto mode
@@ -4817,9 +4833,9 @@ while true; do
         # Clean exit. If a restart is pending, relaunch in place (consume the option,
         # pick resume/fresh, regenerate the prompt, fire the handshake from OUTSIDE
         # this pane, loop). Home always uses auto mode.
-        _restart=\$('${TMUX_BIN}' show-option -t '${LAUNCH_SESSION_NAME}' -qv @claude-mux-restart 2>/dev/null)
+        _restart=\$('${TMUX_BIN}' show-option -t '=${LAUNCH_SESSION_NAME}:' -qv @claude-mux-restart 2>/dev/null)
         if [[ -n "\$_restart" ]]; then
-            '${TMUX_BIN}' set-option -t '${LAUNCH_SESSION_NAME}' -u @claude-mux-restart 2>/dev/null
+            '${TMUX_BIN}' set-option -t '=${LAUNCH_SESSION_NAME}:' -u @claude-mux-restart 2>/dev/null
             _resume='-c'; [[ "\$_restart" == fresh ]] && _resume=''
             if '${_esc_bin}' --print-system-prompt '${LAUNCH_SESSION_NAME}' 'auto' > "\$_prompt.new" 2>/dev/null && [[ -s "\$_prompt.new" ]]; then
                 chmod 600 "\$_prompt.new" 2>/dev/null
@@ -4834,7 +4850,7 @@ while true; do
         # prompt + launch script BEFORE kill-session, so SIGHUP can't interrupt cleanup
         # mid-way (trap EXIT is a backstop). For home the LaunchAgent then restarts it.
         rm -f "\$_marker" "\$_prompt" '${launch_script}'
-        '${TMUX_BIN}' kill-session -t '${LAUNCH_SESSION_NAME}' 2>/dev/null
+        '${TMUX_BIN}' kill-session -t '=${LAUNCH_SESSION_NAME}:' 2>/dev/null
         break
     fi
     # Non-zero exit (crash): leave the pane + marker (+ prompt) for the restore tick.
@@ -4855,13 +4871,13 @@ LAUNCH_EOF
     "$TMUX_BIN" new-session -d -s "$LAUNCH_SESSION_NAME" -c "$LAUNCH_DIR" "bash '${launch_script}'"
 
     apply_tmux_options "$LAUNCH_SESSION_NAME"
-    "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-managed 1 2>/dev/null
-    "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
-    "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-managed 1 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-dir "$LAUNCH_DIR" 2>/dev/null
+    "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-claude-id "$(claude_binary_id)" 2>/dev/null
 
     # Protect at launch if .claudemux-protected marker exists in working dir
     if [[ -f "$LAUNCH_DIR/.claudemux-protected" ]]; then
-        "$TMUX_BIN" set-option -t "$LAUNCH_SESSION_NAME" @claude-mux-protected 1 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$LAUNCH_SESSION_NAME:" @claude-mux-protected 1 2>/dev/null
         log "Session '$LAUNCH_SESSION_NAME' is protected (marker: $LAUNCH_DIR/.claudemux-protected)"
     fi
 
@@ -4982,7 +4998,7 @@ detect_claude_upgrade() {
     local _sess
     _sess=$(hook_session) || return 0
     local _id0
-    _id0=$("$TMUX_BIN" show-options -t "$_sess" -v @claude-mux-claude-id 2>/dev/null)
+    _id0=$("$TMUX_BIN" show-options -t "=$_sess:" -v @claude-mux-claude-id 2>/dev/null)
     [[ -z "$_id0" ]] && return 0
     local _id_now
     _id_now=$(claude_binary_id)
@@ -5154,7 +5170,7 @@ spawn_ready_handshake_monitor() {
         _hpoll=0; _found=false
         while [[ $_hpoll -lt 240 ]]; do
             sleep 0.5
-            "$TMUX_BIN" has-session -t "$_sess" 2>/dev/null || break
+            "$TMUX_BIN" has-session -t "=$_sess:" 2>/dev/null || break
             pane_accepts_input "$_sess" && { _found=true; break; }
             (( _hpoll++ ))
         done
@@ -5163,7 +5179,7 @@ spawn_ready_handshake_monitor() {
             exit 0
         fi
         # Guard: don't ping a session that was intentionally killed.
-        "$TMUX_BIN" has-session -t "$_sess" 2>/dev/null || exit 0
+        "$TMUX_BIN" has-session -t "=$_sess:" 2>/dev/null || exit 0
         sleep 2
         log "$_label complete in '$_sess'; sending Ready? to trigger handshake"
         send_ready_handshake "$_sess"
@@ -5330,67 +5346,65 @@ do_uninstall() {
         _settings="$_dir/.claude/settings.local.json"
         [[ ! -f "$_settings" ]] && continue
         # Remove claude-mux hooks and permission rules
-        if /usr/bin/python3 - "$_settings" 2>/dev/null <<'PYEOF'
-import json, sys
-path = sys.argv[1]
+        if /usr/bin/python3 - "$_settings" "$HOME/.claude-mux" 2>/dev/null <<'PYEOF'
+import json, re, sys
+path, mux_dir = sys.argv[1], sys.argv[2]
 try:
     with open(path) as f: d = json.load(f)
 except Exception: sys.exit(1)
 
-changed = False
+# Only what claude-mux added: Bash(X) / Bash(X *) for X = claude-mux, the older
+# literal */claude-mux, or an absolute path ending in /claude-mux; the home rules
+# and directory for ~/.claude-mux; hooks running claude-mux with one hook flag.
+def is_mux_bash(rule):
+    m = re.fullmatch(r'Bash\((.+?)(?: \*)?\)', rule)
+    if not m:
+        return False
+    x = m.group(1)
+    return x in ('claude-mux', '*/claude-mux') or (x.startswith('/') and x.endswith('/claude-mux'))
 
-# Remove claude-mux hooks: legacy Stop --tipotd, UserPromptSubmit --on-prompt,
-# PreCompact --on-compact, SessionStart --on-clear
+home_rules = {f'{t}({mux_dir}/**)' for t in ('Read', 'Edit', 'Write')}
+hook_re = re.compile(r'(?:.*/)?claude-mux (?:--on-prompt|--on-compact|--on-clear|--tipotd)')
+
+hooks_changed = perms_changed = False
 hooks = d.get('hooks', {})
-for key, suffix in (('Stop', '--tipotd'), ('UserPromptSubmit', '--on-prompt'), ('PreCompact', '--on-compact'), ('SessionStart', '--on-clear')):
-    entries = hooks.get(key, [])
-    kept = [
-        entry for entry in entries
-        if not any(h.get('command', '').endswith(suffix) for h in entry.get('hooks', []))
-    ]
-    if len(kept) != len(entries):
-        changed = True
-        if kept:
-            hooks[key] = kept
-        else:
-            hooks.pop(key, None)
-if changed and not hooks:
-    d.pop('hooks', None)
-
-# Remove claude-mux permission rules
-perms = d.get('permissions', {})
-allow = perms.get('allow', [])
-new_allow = [r for r in allow if 'claude-mux' not in r]
-if len(new_allow) != len(allow):
-    changed = True
-    perms['allow'] = new_allow
-
-# Remove claude-mux additionalDirectories entry
-additional = perms.get('additionalDirectories', [])
-new_additional = [p for p in additional if 'claude-mux' not in p]
-if len(new_additional) != len(additional):
-    changed = True
-    if new_additional:
-        perms['additionalDirectories'] = new_additional
+for key in list(hooks):
+    entries = hooks[key]
+    kept_entries = []
+    for entry in entries:
+        hs = entry.get('hooks', [])
+        kept = [h for h in hs if not hook_re.fullmatch(h.get('command', ''))]
+        if len(kept) != len(hs):
+            hooks_changed = True
+            if not kept:
+                continue
+            entry['hooks'] = kept
+        kept_entries.append(entry)
+    if len(kept_entries) != len(entries) and not kept_entries:
+        del hooks[key]
     else:
-        perms.pop('additionalDirectories', None)
+        hooks[key] = kept_entries
+if hooks_changed and not hooks:
+    d.pop('hooks')
 
-# Clean up empty structures
-if not perms.get('allow'):
-    perms.pop('allow', None)
-if not perms.get('additionalDirectories'):
-    perms.pop('additionalDirectories', None)
-if not perms:
-    d.pop('permissions', None)
+perms = d.get('permissions', {})
+for key, drop in (('allow', lambda r: is_mux_bash(r) or r in home_rules),
+                  ('additionalDirectories', lambda p: p == mux_dir)):
+    items = perms.get(key, [])
+    kept = [i for i in items if not drop(i)]
+    if len(kept) != len(items):
+        perms_changed = True
+        if kept:
+            perms[key] = kept
+        else:
+            perms.pop(key)
+if perms_changed and not perms:
+    d.pop('permissions')
 
-if not changed:
+if not (hooks_changed or perms_changed):
     sys.exit(2)
 
-if d:
-    with open(path, 'w') as f: json.dump(d, f, indent=2)
-else:
-    import os
-    os.remove(path)
+with open(path, 'w') as f: json.dump(d, f, indent=2)
 PYEOF
         then
             (( _count++ ))
@@ -5577,7 +5591,7 @@ rename_move_command() {
         if [[ -f "$HOME/.claude/homunculus/projects.json" ]]; then
             echo "Would update homunculus registry"
         fi
-        if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+        if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
             echo "Would stop session '$session' and restart as '$(session_name_for_dir "$dst_abs")'"
         fi
         return 0
@@ -5585,7 +5599,7 @@ rename_move_command() {
 
     # Stop session if running
     local was_running=false
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         was_running=true
         echo "Stopping session '$session'..."
         shutdown_single_session "$session" "true"
@@ -5825,10 +5839,10 @@ notify_home() {
     local msg="$1"
     log "NOTICE (home): $msg"
     [[ "$DRY_RUN" == "true" ]] && return 0
-    "$TMUX_BIN" has-session -t home 2>/dev/null || return 0
+    "$TMUX_BIN" has-session -t "=home:" 2>/dev/null || return 0
     pane_accepts_input home || return 0
-    "$TMUX_BIN" send-keys -t home -l "[claude-mux] $msg" 2>/dev/null \
-        && "$TMUX_BIN" send-keys -t home Enter 2>/dev/null
+    "$TMUX_BIN" send-keys -t "=home:" -l "[claude-mux] $msg" 2>/dev/null \
+        && "$TMUX_BIN" send-keys -t "=home:" Enter 2>/dev/null
 }
 
 # Restore walk: relaunch sessions that should be alive but whose Claude has died
@@ -6034,7 +6048,7 @@ case "$COMMAND" in
             echo "Run 'claude-mux -l' to see managed sessions." >&2
             exit 1
         fi
-        if ! "$TMUX_BIN" has-session -t "$SEND_SESSION" 2>/dev/null; then
+        if ! "$TMUX_BIN" has-session -t "=$SEND_SESSION:" 2>/dev/null; then
             echo "No active tmux session named '$SEND_SESSION'" >&2
             echo "Run 'claude-mux -l' to see available sessions." >&2
             exit 1
@@ -6051,7 +6065,7 @@ case "$COMMAND" in
             echo "ERROR: '$SEND_SESSION' shows no input prompt (a dialog may be open); nothing sent" >&2
             exit 1
         fi
-        "$TMUX_BIN" send-keys -t "$SEND_SESSION" -l "$SEND_COMMAND" && "$TMUX_BIN" send-keys -t "$SEND_SESSION" Enter
+        "$TMUX_BIN" send-keys -t "=$SEND_SESSION:" -l "$SEND_COMMAND" && "$TMUX_BIN" send-keys -t "=$SEND_SESSION:" Enter
         # A cached `/model <id>` switch pops a blocking "Switch model?" confirmation
         # dialog that nothing answers (fire-and-forget send), stalling the session.
         # Background a detached confirmer that auto-confirms it. `( … & )` (not a bare
@@ -6081,7 +6095,7 @@ case "$COMMAND" in
                 echo "Run 'claude-mux -l' to see managed sessions." >&2
                 (( _start_errors++ )); continue
             fi
-            _start_dir=$(resolve_session_dir "$_ss" 2>/dev/null)
+            _start_dir=$(resolve_session_dir "$_ss")
             if [[ -z "$_start_dir" ]]; then
                 echo "ERROR: cannot resolve working directory for '$_ss'" >&2
                 (( _start_errors++ )); continue
@@ -6137,7 +6151,7 @@ case "$COMMAND" in
                 # STOPPED session comes up empty. Fall back to resolve_session_dir
                 # (basename scan of PROJECT_DIRS) so --restart works on stopped sessions.
                 _restart_dir=$(session_marker_dir "$_rs")
-                [[ -z "$_restart_dir" ]] && _restart_dir=$(resolve_session_dir "$_rs" 2>/dev/null)
+                [[ -z "$_restart_dir" ]] && _restart_dir=$(resolve_session_dir "$_rs")
                 if [[ -z "$_restart_dir" ]]; then
                     echo "ERROR: Session '$_rs' not found or cannot determine working directory" >&2
                     echo "Run 'claude-mux -l' to see available sessions." >&2
@@ -6252,7 +6266,7 @@ case "$COMMAND" in
                 # bypassPermissions: navigate via Shift+Tab instead of restarting.
                 # Every session is launched with --allow-dangerously-skip-permissions,
                 # so bypassPermissions is always in the Shift+Tab cycle.
-                _sm_pane=$("$TMUX_BIN" capture-pane -t "$_sm" -p 2>/dev/null)
+                _sm_pane=$("$TMUX_BIN" capture-pane -t "=$_sm:" -p 2>/dev/null)
                 _sm_pane_tail=$(echo "$_sm_pane" | tail -4)
                 if echo "$_sm_pane_tail" | grep -q "bypass permissions on"; then
                     log "Session '$_sm' is already in bypassPermissions"
@@ -6269,11 +6283,11 @@ case "$COMMAND" in
                     fi
                     log "Switching '$_sm' to bypassPermissions via $_btab_count Shift+Tab"
                     for (( _i=0; _i<_btab_count; _i++ )); do
-                        "$TMUX_BIN" send-keys -t "$_sm" BTab
+                        "$TMUX_BIN" send-keys -t "=$_sm:" BTab
                         sleep 0.3
                     done
                     sleep 0.5
-                    _sm_pane=$("$TMUX_BIN" capture-pane -t "$_sm" -p 2>/dev/null)
+                    _sm_pane=$("$TMUX_BIN" capture-pane -t "=$_sm:" -p 2>/dev/null)
                     if ! echo "$_sm_pane" | tail -4 | grep -q "bypass permissions on"; then
                         log "WARN: bypassPermissions not confirmed for '$_sm', falling back to restart"
                         restore_state_clear "$_sm"

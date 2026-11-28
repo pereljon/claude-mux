@@ -18,7 +18,7 @@ MODULES = src/00-defaults.sh src/10-flags.sh src/20-config.sh \
           src/65-agents-md-migration.sh src/70-start-launch.sh src/75-tip-notices.sh src/80-templates-restore.sh \
           src/90-dispatch.sh
 
-.PHONY: build check lint smoke install-hooks codemap features-index check-codemap check-features-index
+.PHONY: build check lint smoke install-hooks codemap features-index check-codemap check-features-index check-tmux-targets
 
 build: $(MODULES)
 	cat $(MODULES) > claude-mux
@@ -42,10 +42,14 @@ check-codemap: codemap
 check-features-index: features-index
 	git diff --exit-code dev/features/INDEX.md
 
+# Every tmux -t that names a session must be exact ("=NAME:"); a bare name prefix-matches.
+check-tmux-targets:
+	bash dev/check-tmux-targets.sh $(MODULES)
+
 # Drift guard: the committed artifact + both generated indexes must match a fresh build
 # from source. Fails if a fragment was edited without rebuilding, claude-mux was
 # hand-edited, or an index is stale (src/ move, frontmatter flip, or hand-edit).
-check: build check-codemap check-features-index
+check: build check-codemap check-features-index check-tmux-targets
 	git diff --exit-code claude-mux
 
 # Lint the BUILT file, not the fragments (fragments reference vars/functions

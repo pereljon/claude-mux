@@ -2,16 +2,16 @@
 
 attach_to_session() {
     local session_name="$1"
-    if ! "$TMUX_BIN" has-session -t "$session_name" 2>/dev/null; then
+    if ! "$TMUX_BIN" has-session -t "=$session_name:" 2>/dev/null; then
         echo "No tmux session named '$session_name'" >&2
         echo "Run 'claude-mux -l' to see available sessions." >&2
         exit 1
     fi
     # $TMUX_PANE is set by tmux in child processes — use it to detect if we're inside tmux
     if [[ -n "${TMUX_PANE:-}" ]]; then
-        exec "$TMUX_BIN" switch-client -t "$session_name"
+        exec "$TMUX_BIN" switch-client -t "=$session_name:"
     else
-        exec "$TMUX_BIN" attach-session -t "$session_name"
+        exec "$TMUX_BIN" attach-session -t "=$session_name:"
     fi
 }
 

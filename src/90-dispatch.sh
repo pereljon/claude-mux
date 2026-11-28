@@ -77,7 +77,7 @@ case "$COMMAND" in
             echo "Run 'claude-mux -l' to see managed sessions." >&2
             exit 1
         fi
-        if ! "$TMUX_BIN" has-session -t "$SEND_SESSION" 2>/dev/null; then
+        if ! "$TMUX_BIN" has-session -t "=$SEND_SESSION:" 2>/dev/null; then
             echo "No active tmux session named '$SEND_SESSION'" >&2
             echo "Run 'claude-mux -l' to see available sessions." >&2
             exit 1
@@ -94,7 +94,7 @@ case "$COMMAND" in
             echo "ERROR: '$SEND_SESSION' shows no input prompt (a dialog may be open); nothing sent" >&2
             exit 1
         fi
-        "$TMUX_BIN" send-keys -t "$SEND_SESSION" -l "$SEND_COMMAND" && "$TMUX_BIN" send-keys -t "$SEND_SESSION" Enter
+        "$TMUX_BIN" send-keys -t "=$SEND_SESSION:" -l "$SEND_COMMAND" && "$TMUX_BIN" send-keys -t "=$SEND_SESSION:" Enter
         # A cached `/model <id>` switch pops a blocking "Switch model?" confirmation
         # dialog that nothing answers (fire-and-forget send), stalling the session.
         # Background a detached confirmer that auto-confirms it. `( … & )` (not a bare
@@ -124,7 +124,7 @@ case "$COMMAND" in
                 echo "Run 'claude-mux -l' to see managed sessions." >&2
                 (( _start_errors++ )); continue
             fi
-            _start_dir=$(resolve_session_dir "$_ss" 2>/dev/null)
+            _start_dir=$(resolve_session_dir "$_ss")
             if [[ -z "$_start_dir" ]]; then
                 echo "ERROR: cannot resolve working directory for '$_ss'" >&2
                 (( _start_errors++ )); continue
@@ -180,7 +180,7 @@ case "$COMMAND" in
                 # STOPPED session comes up empty. Fall back to resolve_session_dir
                 # (basename scan of PROJECT_DIRS) so --restart works on stopped sessions.
                 _restart_dir=$(session_marker_dir "$_rs")
-                [[ -z "$_restart_dir" ]] && _restart_dir=$(resolve_session_dir "$_rs" 2>/dev/null)
+                [[ -z "$_restart_dir" ]] && _restart_dir=$(resolve_session_dir "$_rs")
                 if [[ -z "$_restart_dir" ]]; then
                     echo "ERROR: Session '$_rs' not found or cannot determine working directory" >&2
                     echo "Run 'claude-mux -l' to see available sessions." >&2
@@ -295,7 +295,7 @@ case "$COMMAND" in
                 # bypassPermissions: navigate via Shift+Tab instead of restarting.
                 # Every session is launched with --allow-dangerously-skip-permissions,
                 # so bypassPermissions is always in the Shift+Tab cycle.
-                _sm_pane=$("$TMUX_BIN" capture-pane -t "$_sm" -p 2>/dev/null)
+                _sm_pane=$("$TMUX_BIN" capture-pane -t "=$_sm:" -p 2>/dev/null)
                 _sm_pane_tail=$(echo "$_sm_pane" | tail -4)
                 if echo "$_sm_pane_tail" | grep -q "bypass permissions on"; then
                     log "Session '$_sm' is already in bypassPermissions"
@@ -312,11 +312,11 @@ case "$COMMAND" in
                     fi
                     log "Switching '$_sm' to bypassPermissions via $_btab_count Shift+Tab"
                     for (( _i=0; _i<_btab_count; _i++ )); do
-                        "$TMUX_BIN" send-keys -t "$_sm" BTab
+                        "$TMUX_BIN" send-keys -t "=$_sm:" BTab
                         sleep 0.3
                     done
                     sleep 0.5
-                    _sm_pane=$("$TMUX_BIN" capture-pane -t "$_sm" -p 2>/dev/null)
+                    _sm_pane=$("$TMUX_BIN" capture-pane -t "=$_sm:" -p 2>/dev/null)
                     if ! echo "$_sm_pane" | tail -4 | grep -q "bypass permissions on"; then
                         log "WARN: bypassPermissions not confirmed for '$_sm', falling back to restart"
                         restore_state_clear "$_sm"

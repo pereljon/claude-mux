@@ -581,7 +581,7 @@ do_install() {
 claude_running_in_session() {
     local session_name="$1"
     local pane_pid
-    pane_pid=$("$TMUX_BIN" display-message -t "$session_name" -p '#{pane_pid}' 2>/dev/null)
+    pane_pid=$("$TMUX_BIN" display-message -t "=$session_name:" -p '#{pane_pid}' 2>/dev/null)
     [[ -z "$pane_pid" ]] && return 1
 
     # Use ps to find children (pgrep -P is unreliable on macOS for some process types)
@@ -649,23 +649,23 @@ session_name_for_dir() {
 apply_tmux_options() {
     local session="$1"
     [[ "$TMUX_EXTENDED_KEYS" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" extended-keys on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" extended-keys on 2>/dev/null
     [[ -n "$TMUX_TITLE_FORMAT" ]] && {
-        "$TMUX_BIN" set-option -t "$session" set-titles on 2>/dev/null
-        "$TMUX_BIN" set-option -t "$session" set-titles-string "$TMUX_TITLE_FORMAT" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" set-titles on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" set-titles-string "$TMUX_TITLE_FORMAT" 2>/dev/null
     }
     [[ "$TMUX_MOUSE" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" mouse on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" mouse on 2>/dev/null
     [[ -n "$TMUX_HISTORY_LIMIT" ]] && \
-        "$TMUX_BIN" set-option -t "$session" history-limit "$TMUX_HISTORY_LIMIT" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" history-limit "$TMUX_HISTORY_LIMIT" 2>/dev/null
     [[ "$TMUX_CLIPBOARD" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" set-clipboard on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" set-clipboard on 2>/dev/null
     [[ -n "$TMUX_DEFAULT_TERMINAL" ]] && \
-        "$TMUX_BIN" set-option -t "$session" default-terminal "$TMUX_DEFAULT_TERMINAL" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" default-terminal "$TMUX_DEFAULT_TERMINAL" 2>/dev/null
     [[ -n "$TMUX_ESCAPE_TIME" ]] && \
-        "$TMUX_BIN" set-option -t "$session" escape-time "$TMUX_ESCAPE_TIME" 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" escape-time "$TMUX_ESCAPE_TIME" 2>/dev/null
     [[ "$TMUX_MONITOR_ACTIVITY" == "true" ]] && \
-        "$TMUX_BIN" set-option -t "$session" monitor-activity on 2>/dev/null
+        "$TMUX_BIN" set-option -t "=$session:" monitor-activity on 2>/dev/null
 }
 
 # Returns version line and optional update note for the system prompt.
@@ -713,12 +713,12 @@ get_session_mode() {
             return 1
         fi
     fi
-    if ! "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if ! "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         echo "ERROR: Session '$session' not found" >&2
         return 1
     fi
     local pane
-    pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null)
+    pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null)
     local pane_tail
     pane_tail=$(echo "$pane" | tail -4)
     if echo "$pane_tail" | grep -q "bypass permissions on"; then
@@ -804,7 +804,7 @@ build_system_prompt() {
 
     # AGENTS.md-tree rule: only sessions whose project uses AGENTS.md carry it.
     if [[ -z "$project_dir" ]]; then
-        project_dir="$("$TMUX_BIN" show-option -t "$session_name" -qv @claude-mux-dir 2>/dev/null)"
+        project_dir="$("$TMUX_BIN" show-option -t "=$session_name:" -qv @claude-mux-dir 2>/dev/null)"
         [[ -z "$project_dir" ]] && project_dir="$(resolve_session_dir "$session_name" 2>/dev/null)"
     fi
     local agents_md_rule=""

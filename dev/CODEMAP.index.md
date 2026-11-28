@@ -20,13 +20,13 @@ _(no function definitions)_
 
 | Function | Line |
 |---|---|
-| `guide` | 43 |
-| `echo_hint` | 80 |
-| `echo_hint_end` | 86 |
-| `commands_help` | 94 |
-| `config_help` | 162 |
-| `usage` | 288 |
-| `set_command` | 358 |
+| `guide` | 45 |
+| `echo_hint` | 82 |
+| `echo_hint_end` | 88 |
+| `commands_help` | 96 |
+| `config_help` | 164 |
+| `usage` | 290 |
+| `set_command` | 360 |
 
 ### `src/20-config.sh`
 
@@ -86,31 +86,31 @@ _(no function definitions)_
 | `ensure_git_repo` | 3 |
 | `setup_gitignore` | 13 |
 | `ensure_gitignore_entry` | 69 |
-| `write_running_marker` | 87 |
-| `remove_running_marker` | 97 |
-| `restore_state_last_attempt` | 111 |
-| `restore_state_death_count` | 118 |
-| `restore_state_tripped` | 126 |
-| `restore_state_write` | 132 |
-| `restore_state_clear` | 144 |
-| `session_marker_dir` | 154 |
-| `should_be_alive` | 165 |
-| `autorestore_status` | 180 |
-| `resolve_session_dir` | 195 |
-| `hide_command` | 232 |
-| `protect_command` | 272 |
-| `unprotect_command` | 312 |
-| `move_to_trash` | 351 |
-| `delete_command` | 376 |
-| `show_command` | 459 |
-| `setup_default_mode` | 484 |
-| `setup_claude_mux_permissions` | 535 |
-| `detect_github_ssh_accounts` | 727 |
-| `pane_accepts_input` | 762 |
-| `pane_input_empty` | 770 |
-| `dismiss_dialog_for_exit` | 779 |
-| `send_ready_handshake` | 794 |
-| `poll_until_ready` | 812 |
+| `write_running_marker` | 89 |
+| `remove_running_marker` | 99 |
+| `restore_state_last_attempt` | 113 |
+| `restore_state_death_count` | 120 |
+| `restore_state_tripped` | 128 |
+| `restore_state_write` | 134 |
+| `restore_state_clear` | 146 |
+| `session_marker_dir` | 156 |
+| `should_be_alive` | 167 |
+| `autorestore_status` | 182 |
+| `resolve_session_dir` | 199 |
+| `hide_command` | 245 |
+| `protect_command` | 285 |
+| `unprotect_command` | 325 |
+| `move_to_trash` | 364 |
+| `delete_command` | 389 |
+| `show_command` | 473 |
+| `setup_default_mode` | 498 |
+| `setup_claude_mux_permissions` | 549 |
+| `detect_github_ssh_accounts` | 741 |
+| `pane_accepts_input` | 776 |
+| `pane_input_empty` | 784 |
+| `dismiss_dialog_for_exit` | 793 |
+| `send_ready_handshake` | 808 |
+| `poll_until_ready` | 826 |
 
 ### `src/55-session-launch.sh`
 
@@ -127,10 +127,11 @@ _(no function definitions)_
 
 | Function | Line |
 |---|---|
-| `migrate_stray_sessions` | 6 |
-| `build_ignore_name_tests` | 60 |
-| `discover_projects` | 75 |
-| `ensure_base_dir` | 104 |
+| `stray_claude_processes` | 6 |
+| `migrate_stray_sessions` | 37 |
+| `build_ignore_name_tests` | 68 |
+| `discover_projects` | 83 |
+| `ensure_base_dir` | 112 |
 
 ### `src/65-agents-md-migration.sh`
 
@@ -171,7 +172,7 @@ _(no function definitions)_
 |---|---|
 | `start_sessions` | 3 |
 | `launch_single_session` | 52 |
-| `encode_claude_path` | 271 |
+| `encode_claude_path` | 261 |
 
 ### `src/75-tip-notices.sh`
 
@@ -192,8 +193,8 @@ _(no function definitions)_
 | `enable_tips` | 404 |
 | `disable_tips` | 411 |
 | `do_uninstall` | 423 |
-| `save_template_command` | 541 |
-| `rename_move_command` | 602 |
+| `save_template_command` | 539 |
+| `rename_move_command` | 600 |
 
 ### `src/80-templates-restore.sh`
 
@@ -248,35 +249,35 @@ _(no function definitions)_
 | `apply_tmux_options` | `src/30-helpers.sh:649` |
 | `attach_to_session` | `src/35-validate-deps.sh:3` |
 | `autolaunch_dispatch` | `src/80-templates-restore.sh:257` |
-| `autorestore_status` | `src/50-restore-state.sh:180` |
+| `autorestore_status` | `src/50-restore-state.sh:182` |
 | `autorestore_walk` | `src/80-templates-restore.sh:164` |
 | `await_ready_handshake` | `src/55-session-launch.sh:13` |
-| `build_ignore_name_tests` | `src/60-discovery.sh:60` |
+| `build_ignore_name_tests` | `src/60-discovery.sh:68` |
 | `build_system_prompt` | `src/30-helpers.sh:799` |
 | `check_for_update` | `src/30-helpers.sh:83` |
 | `claude_binary_id` | `src/75-tip-notices.sh:70` |
 | `claude_running_in_session` | `src/30-helpers.sh:581` |
 | `claude_version_line` | `src/30-helpers.sh:740` |
 | `clear_session_for_fresh` | `src/40-shutdown.sh:73` |
-| `commands_help` | `src/10-flags.sh:94` |
-| `config_help` | `src/10-flags.sh:162` |
+| `commands_help` | `src/10-flags.sh:96` |
+| `config_help` | `src/10-flags.sh:164` |
 | `confirm_model_switch` | `src/55-session-launch.sh:29` |
 | `create_claude_session` | `src/55-session-launch.sh:213` |
 | `create_new_project` | `src/80-templates-restore.sh:92` |
-| `delete_command` | `src/50-restore-state.sh:376` |
+| `delete_command` | `src/50-restore-state.sh:389` |
 | `detect_claude_upgrade` | `src/75-tip-notices.sh:89` |
-| `detect_github_ssh_accounts` | `src/50-restore-state.sh:727` |
+| `detect_github_ssh_accounts` | `src/50-restore-state.sh:741` |
 | `disable_tips` | `src/75-tip-notices.sh:411` |
-| `discover_projects` | `src/60-discovery.sh:75` |
-| `dismiss_dialog_for_exit` | `src/50-restore-state.sh:779` |
+| `discover_projects` | `src/60-discovery.sh:83` |
+| `dismiss_dialog_for_exit` | `src/50-restore-state.sh:793` |
 | `do_install` | `src/30-helpers.sh:335` |
 | `do_uninstall` | `src/75-tip-notices.sh:423` |
 | `do_update` | `src/30-helpers.sh:131` |
-| `echo_hint_end` | `src/10-flags.sh:86` |
-| `echo_hint` | `src/10-flags.sh:80` |
+| `echo_hint_end` | `src/10-flags.sh:88` |
+| `echo_hint` | `src/10-flags.sh:82` |
 | `enable_tips` | `src/75-tip-notices.sh:404` |
-| `encode_claude_path` | `src/70-start-launch.sh:271` |
-| `ensure_base_dir` | `src/60-discovery.sh:104` |
+| `encode_claude_path` | `src/70-start-launch.sh:261` |
+| `ensure_base_dir` | `src/60-discovery.sh:112` |
 | `ensure_git_repo` | `src/50-restore-state.sh:3` |
 | `ensure_gitignore_entry` | `src/50-restore-state.sh:69` |
 | `fresh_prepare_session` | `src/40-shutdown.sh:137` |
@@ -284,8 +285,8 @@ _(no function definitions)_
 | `get_managed_session_names` | `src/35-validate-deps.sh:112` |
 | `get_session_mode` | `src/30-helpers.sh:703` |
 | `get_version_prompt_lines` | `src/30-helpers.sh:673` |
-| `guide` | `src/10-flags.sh:43` |
-| `hide_command` | `src/50-restore-state.sh:232` |
+| `guide` | `src/10-flags.sh:45` |
+| `hide_command` | `src/50-restore-state.sh:245` |
 | `hook_session` | `src/75-tip-notices.sh:105` |
 | `install_hooks_command` | `src/75-tip-notices.sh:395` |
 | `is_claude_mux_session` | `src/40-shutdown.sh:14` |
@@ -297,50 +298,51 @@ _(no function definitions)_
 | `list_templates` | `src/80-templates-restore.sh:1` |
 | `log` | `src/30-helpers.sh:3` |
 | `migrate_agents_md` | `src/65-agents-md-migration.sh:626` |
-| `migrate_stray_sessions` | `src/60-discovery.sh:6` |
+| `migrate_stray_sessions` | `src/60-discovery.sh:37` |
 | `migration_lock_active` | `src/30-helpers.sh:36` |
-| `move_to_trash` | `src/50-restore-state.sh:351` |
+| `move_to_trash` | `src/50-restore-state.sh:364` |
 | `name_prefix_for_parent` | `src/30-helpers.sh:609` |
 | `notify_home` | `src/80-templates-restore.sh:150` |
 | `on_clear` | `src/75-tip-notices.sh:300` |
 | `on_compact` | `src/75-tip-notices.sh:286` |
 | `on_prompt` | `src/75-tip-notices.sh:120` |
-| `pane_accepts_input` | `src/50-restore-state.sh:762` |
-| `pane_input_empty` | `src/50-restore-state.sh:770` |
-| `poll_until_ready` | `src/50-restore-state.sh:812` |
-| `protect_command` | `src/50-restore-state.sh:272` |
-| `remove_running_marker` | `src/50-restore-state.sh:97` |
-| `rename_move_command` | `src/75-tip-notices.sh:602` |
-| `resolve_session_dir` | `src/50-restore-state.sh:195` |
+| `pane_accepts_input` | `src/50-restore-state.sh:776` |
+| `pane_input_empty` | `src/50-restore-state.sh:784` |
+| `poll_until_ready` | `src/50-restore-state.sh:826` |
+| `protect_command` | `src/50-restore-state.sh:285` |
+| `remove_running_marker` | `src/50-restore-state.sh:99` |
+| `rename_move_command` | `src/75-tip-notices.sh:600` |
+| `resolve_session_dir` | `src/50-restore-state.sh:199` |
 | `restart_caller_in_place` | `src/55-session-launch.sh:91` |
 | `restart_sessions_in` | `src/55-session-launch.sh:117` |
-| `restore_state_clear` | `src/50-restore-state.sh:144` |
-| `restore_state_death_count` | `src/50-restore-state.sh:118` |
-| `restore_state_last_attempt` | `src/50-restore-state.sh:111` |
-| `restore_state_tripped` | `src/50-restore-state.sh:126` |
-| `restore_state_write` | `src/50-restore-state.sh:132` |
+| `restore_state_clear` | `src/50-restore-state.sh:146` |
+| `restore_state_death_count` | `src/50-restore-state.sh:120` |
+| `restore_state_last_attempt` | `src/50-restore-state.sh:113` |
+| `restore_state_tripped` | `src/50-restore-state.sh:128` |
+| `restore_state_write` | `src/50-restore-state.sh:134` |
 | `sanitize_session_name` | `src/30-helpers.sh:602` |
-| `save_template_command` | `src/75-tip-notices.sh:541` |
-| `send_ready_handshake` | `src/50-restore-state.sh:794` |
-| `session_marker_dir` | `src/50-restore-state.sh:154` |
+| `save_template_command` | `src/75-tip-notices.sh:539` |
+| `send_ready_handshake` | `src/50-restore-state.sh:808` |
+| `session_marker_dir` | `src/50-restore-state.sh:156` |
 | `session_name_for_dir` | `src/30-helpers.sh:628` |
-| `set_command` | `src/10-flags.sh:358` |
+| `set_command` | `src/10-flags.sh:360` |
 | `set_tip_config` | `src/75-tip-notices.sh:346` |
-| `setup_claude_mux_permissions` | `src/50-restore-state.sh:535` |
-| `setup_default_mode` | `src/50-restore-state.sh:484` |
+| `setup_claude_mux_permissions` | `src/50-restore-state.sh:549` |
+| `setup_default_mode` | `src/50-restore-state.sh:498` |
 | `setup_gitignore` | `src/50-restore-state.sh:13` |
-| `should_be_alive` | `src/50-restore-state.sh:165` |
-| `show_command` | `src/50-restore-state.sh:459` |
+| `should_be_alive` | `src/50-restore-state.sh:167` |
+| `show_command` | `src/50-restore-state.sh:473` |
 | `shutdown_claude_sessions` | `src/40-shutdown.sh:148` |
 | `shutdown_single_session` | `src/40-shutdown.sh:21` |
 | `spawn_ready_handshake_monitor` | `src/75-tip-notices.sh:255` |
 | `start_sessions` | `src/70-start-launch.sh:3` |
 | `status_claude_sessions` | `src/40-shutdown.sh:263` |
+| `stray_claude_processes` | `src/60-discovery.sh:6` |
 | `tip_of_day` | `src/75-tip-notices.sh:4` |
-| `unprotect_command` | `src/50-restore-state.sh:312` |
+| `unprotect_command` | `src/50-restore-state.sh:325` |
 | `update_all_project_hooks` | `src/75-tip-notices.sh:369` |
 | `update_check_bg` | `src/75-tip-notices.sh:316` |
-| `usage` | `src/10-flags.sh:288` |
+| `usage` | `src/10-flags.sh:290` |
 | `version_gt` | `src/30-helpers.sh:70` |
 | `write_install_config` | `src/30-helpers.sh:276` |
-| `write_running_marker` | `src/50-restore-state.sh:87` |
+| `write_running_marker` | `src/50-restore-state.sh:89` |

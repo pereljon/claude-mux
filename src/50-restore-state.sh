@@ -77,6 +77,8 @@ ensure_gitignore_entry() {
         return 0
     fi
     [[ "$DRY_RUN" == "true" ]] && { log "Would add '$pattern' to $gi"; return 0; }
+    # Without a final newline the pattern would merge into the last line.
+    [[ -s "$gi" && -n "$(tail -c 1 "$gi")" ]] && printf '\n' >> "$gi"
     printf '%s\n' "$pattern" >> "$gi"
     log "Added '$pattern' to $gi"
 }
@@ -153,9 +155,9 @@ restore_state_clear() {
 # the stored option is authoritative for marker removal.
 session_marker_dir() {
     local s="$1" d
-    d=$("$TMUX_BIN" show-options -t "$s" -v @claude-mux-dir 2>/dev/null)
+    d=$("$TMUX_BIN" show-options -t "=$s:" -v @claude-mux-dir 2>/dev/null)
     [[ -n "$d" ]] && { printf '%s\n' "$d"; return 0; }
-    "$TMUX_BIN" display-message -t "$s" -p '#{pane_current_path}' 2>/dev/null
+    "$TMUX_BIN" display-message -t "=$s:" -p '#{pane_current_path}' 2>/dev/null
 }
 
 # Single predicate shared by the restore walk and the -l status logic, so the
@@ -190,8 +192,10 @@ autorestore_status() {
 # Resolve a session name to its project directory.
 # No arg: uses the calling tmux session.
 # "home": always BASE_DIR.
-# Running session: directory from tmux.
-# Idle project: scans PROJECT_DIRS by basename match.
+# Otherwise: the @claude-mux-dir of a managed session with exactly that name, plus
+# every discovered or hidden project with that session name. A pane's current
+# directory is never used: it follows whatever the foreground process cd'd into.
+# Candidates are compared by physical path; none or more than one is an error.
 resolve_session_dir() {
     local name="${1:-}"
     if [[ -z "$name" ]]; then
@@ -207,25 +211,34 @@ resolve_session_dir() {
         echo "$BASE_DIR"
         return 0
     fi
-    if "$TMUX_BIN" has-session -t "$name" 2>/dev/null; then
-        local _dir
-        _dir=$("$TMUX_BIN" display-message -t "$name" -p '#{pane_current_path}' 2>/dev/null)
-        if [[ -n "$_dir" && -d "$_dir" ]]; then
-            echo "$_dir"
-            return 0
-        fi
+    local _cands=() _matches=() _phys=() _d _p _q _dup
+    if is_claude_mux_session "$name"; then
+        _d=$("$TMUX_BIN" show-options -t "=$name:" -v @claude-mux-dir 2>/dev/null)
+        [[ -n "$_d" ]] && _cands+=("$_d")
     fi
     discover_projects
-    local _proj _sname
-    for _proj in "${PROJECT_DIRS[@]}" "${HIDDEN_PROJECT_DIRS[@]+"${HIDDEN_PROJECT_DIRS[@]}"}"; do
-        _sname=$(session_name_for_dir "$_proj")
-        if [[ "$_sname" == "$name" ]]; then
-            echo "$_proj"
-            return 0
-        fi
+    for _d in "${PROJECT_DIRS[@]}" "${HIDDEN_PROJECT_DIRS[@]+"${HIDDEN_PROJECT_DIRS[@]}"}"; do
+        [[ "$(session_name_for_dir "$_d")" == "$name" ]] && _cands+=("$_d")
     done
-    echo "ERROR: Cannot resolve session '$name'" >&2
-    return 1
+    for _d in "${_cands[@]+"${_cands[@]}"}"; do
+        _p=$(cd "$_d" 2>/dev/null && pwd -P) || continue
+        _dup=false
+        for _q in "${_phys[@]+"${_phys[@]}"}"; do
+            [[ "$_q" == "$_p" ]] && { _dup=true; break; }
+        done
+        [[ "$_dup" == "true" ]] && continue
+        _matches+=("$_d"); _phys+=("$_p")
+    done
+    if [[ ${#_matches[@]} -eq 0 ]]; then
+        echo "ERROR: Cannot resolve session '$name'" >&2
+        return 1
+    fi
+    if [[ ${#_matches[@]} -gt 1 ]]; then
+        echo "ERROR: Session name '$name' is ambiguous; it matches:" >&2
+        printf '  %s\n' "${_matches[@]}" >&2
+        return 1
+    fi
+    echo "${_matches[0]}"
 }
 
 # Hide a project from claude-mux listings by creating .claudemux-ignore.
@@ -297,8 +310,8 @@ protect_command() {
     # Set the runtime tmux marker unconditionally (even if already_protected=true).
     # A session launched before the marker file existed won't have the runtime option set,
     # so running --protect again on an already-protected dir ensures the session is current.
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
-        "$TMUX_BIN" set-option -t "$session" @claude-mux-protected 1 >/dev/null 2>&1
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
+        "$TMUX_BIN" set-option -t "=$session:" @claude-mux-protected 1 >/dev/null 2>&1
     fi
 
     if [[ "$already_protected" == "true" ]]; then
@@ -334,8 +347,8 @@ unprotect_command() {
     fi
 
     # If a tmux session for this dir is currently running, also unset the runtime marker
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
-        "$TMUX_BIN" set-option -u -t "$session" @claude-mux-protected >/dev/null 2>&1
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
+        "$TMUX_BIN" set-option -u -t "=$session:" @claude-mux-protected >/dev/null 2>&1
     fi
 
     if [[ "$was_protected" == "true" ]]; then
@@ -369,7 +382,7 @@ move_to_trash() {
 
 # Move a project folder to the system trash. Pre-flight checks:
 # - Path must resolve under $HOME (so mv to ~/.Trash is same-filesystem)
-# - Refuse $HOME and $BASE_DIR
+# - Refuse $HOME, $BASE_DIR, and any folder that contains $BASE_DIR
 # - Honor protection unless --force
 # - Shut down running session (with --force) before moving
 # - Confirm via TTY prompt unless --yes (or non-TTY in conversational use)
@@ -391,15 +404,24 @@ delete_command() {
         return 1
     fi
 
-    # Resolve to absolute path with no trailing component issues
-    local abs
+    # abs is the logical path (a symlinked project moves the link, not its
+    # target); the refusals compare physical paths so a symlink cannot dodge them.
+    local abs phys home_p base_p
     abs="$(cd "$dir" && pwd)" || { echo "ERROR: Cannot resolve '$dir'" >&2; return 1; }
+    phys="$(cd "$dir" && pwd -P)" || { echo "ERROR: Cannot resolve '$dir'" >&2; return 1; }
+    home_p="$(cd "$HOME" 2>/dev/null && pwd -P)" || home_p="$HOME"
+    base_p="$(cd "$BASE_DIR" 2>/dev/null && pwd -P)" || base_p="$BASE_DIR"
 
-    # Refuse $HOME or any path not under $HOME
-    if [[ "$abs" == "$HOME" ]]; then
+    if [[ "$phys/" == "$home_p/" ]]; then
         echo "ERROR: refusing to delete \$HOME" >&2
         return 1
     fi
+    if [[ "$base_p/" == "$phys/"* ]]; then
+        echo "ERROR: refusing to delete the base directory ($BASE_DIR) or a folder that contains it" >&2
+        return 1
+    fi
+
+    # Refuse any path not under $HOME
     case "$abs/" in
         "$HOME"/*) ;;
         *)
@@ -407,14 +429,6 @@ delete_command() {
             echo "       Path '$abs' is outside. Use Finder or rm manually." >&2
             return 1 ;;
     esac
-
-    # Refuse $BASE_DIR
-    local base_abs
-    base_abs="$(cd "$BASE_DIR" 2>/dev/null && pwd)" || base_abs="$BASE_DIR"
-    if [[ "$abs" == "$base_abs" ]]; then
-        echo "ERROR: refusing to delete base directory ($BASE_DIR)" >&2
-        return 1
-    fi
 
     # Honor protection
     local marker="$abs/.claudemux-protected"
@@ -440,7 +454,7 @@ delete_command() {
     [[ "$DRY_RUN" == "true" ]] && { echo "Would delete: $abs"; return 0; }
 
     # Shut down running session (force=true, since we're proceeding with destructive action)
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         log "Shutting down session '$session' before deleting project"
         shutdown_single_session "$session" "true" >/dev/null 2>&1 || true
         # Brief wait for tmux to release the path
@@ -761,7 +775,7 @@ detect_github_ssh_accounts() {
 # (so: not a numbered option).
 pane_accepts_input() {
     local _pane
-    _pane=$("$TMUX_BIN" capture-pane -t "$1" -p 2>/dev/null) || return 1
+    _pane=$("$TMUX_BIN" capture-pane -t "=$1:" -p 2>/dev/null) || return 1
     echo "$_pane" | tail -8 | awk '_r && /^(❯|> )/ && !/^(❯|>) [0-9]+\./ { _f = 1 } { _r = /^─/ } END { exit !_f }'
 }
 
@@ -769,7 +783,7 @@ pane_accepts_input() {
 # draft would append to it and submit the draft as a prompt.
 pane_input_empty() {
     local _pane
-    _pane=$("$TMUX_BIN" capture-pane -t "$1" -p 2>/dev/null) || return 1
+    _pane=$("$TMUX_BIN" capture-pane -t "=$1:" -p 2>/dev/null) || return 1
     echo "$_pane" | tail -8 | awk '_r && /^(❯|>)[[:space:]]*$/ { _f = 1 } { _r = /^─/ } END { exit !_f }'
 }
 
@@ -780,7 +794,7 @@ dismiss_dialog_for_exit() {
     local session="$1" _w=0
     pane_accepts_input "$session" && return 0
     log "Session '$session' has no input row; sending Escape before /exit"
-    "$TMUX_BIN" send-keys -t "$session" Escape 2>/dev/null
+    "$TMUX_BIN" send-keys -t "=$session:" Escape 2>/dev/null
     while [[ $_w -lt 4 ]]; do
         sleep 0.5
         pane_accepts_input "$session" && return 0
@@ -797,7 +811,7 @@ send_ready_handshake() {
         log "WARN: '$session' has no input row; not sending Ready?"
         return 1
     fi
-    "$TMUX_BIN" send-keys -t "$session" -l "Ready?" 2>/dev/null && "$TMUX_BIN" send-keys -t "$session" Enter 2>/dev/null
+    "$TMUX_BIN" send-keys -t "=$session:" -l "Ready?" 2>/dev/null && "$TMUX_BIN" send-keys -t "=$session:" Enter 2>/dev/null
 }
 
 # Wait until a session is genuinely ready for input, not merely showing the ❯
@@ -816,7 +830,7 @@ poll_until_ready() {
     while :; do
         (( $(date +%s) - start >= timeout )) && return 1
         sleep 0.5
-        pane=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || continue
+        pane=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || continue
         # Pre-ready auto-accepts (the user's own projects). Scope to the bottom of
         # the pane so matching text in transcript history can't trigger a spurious
         # keypress during a long resume.
@@ -828,9 +842,9 @@ poll_until_ready() {
         # and looks like a launch failure with no error output.
         if echo "$pane_tail" | grep -q "Yes, I trust this folder"; then
             log "Auto-accepting trust prompt for '$session'"
-            "$TMUX_BIN" send-keys -t "$session" Down
+            "$TMUX_BIN" send-keys -t "=$session:" Down
             sleep 1
-            "$TMUX_BIN" send-keys -t "$session" Enter
+            "$TMUX_BIN" send-keys -t "=$session:" Enter
             sleep 2
             continue   # a bypassPermissions warning may follow immediately
         fi
@@ -838,9 +852,9 @@ poll_until_ready() {
         # Down to option 2, wait 1s for the UI to register, then Enter.
         if echo "$pane_tail" | grep -qi "yes.*accept"; then
             log "Auto-accepting bypassPermissions warning for '$session'"
-            "$TMUX_BIN" send-keys -t "$session" Down
+            "$TMUX_BIN" send-keys -t "=$session:" Down
             sleep 1
-            "$TMUX_BIN" send-keys -t "$session" Enter
+            "$TMUX_BIN" send-keys -t "=$session:" Enter
             sleep 2
             continue
         fi
@@ -851,7 +865,7 @@ poll_until_ready() {
         # Quiescence: confirm with a second capture ≥1.1s later, both normalized.
         snap1=$(printf '%s' "$pane" | sed 's/[[:space:]]*$//')
         sleep 1.2
-        snap2=$("$TMUX_BIN" capture-pane -t "$session" -p 2>/dev/null) || continue   # capture failed → retry
+        snap2=$("$TMUX_BIN" capture-pane -t "=$session:" -p 2>/dev/null) || continue   # capture failed → retry
         snap2=$(printf '%s' "$snap2" | sed 's/[[:space:]]*$//')
         echo "$snap2" | tail -4 | grep -q "esc to interrupt" && continue   # became busy again
         # Require non-empty + identical, so two failed/empty captures can't read as ready.

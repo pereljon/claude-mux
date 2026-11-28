@@ -90,7 +90,7 @@ detect_claude_upgrade() {
     local _sess
     _sess=$(hook_session) || return 0
     local _id0
-    _id0=$("$TMUX_BIN" show-options -t "$_sess" -v @claude-mux-claude-id 2>/dev/null)
+    _id0=$("$TMUX_BIN" show-options -t "=$_sess:" -v @claude-mux-claude-id 2>/dev/null)
     [[ -z "$_id0" ]] && return 0
     local _id_now
     _id_now=$(claude_binary_id)
@@ -262,7 +262,7 @@ spawn_ready_handshake_monitor() {
         _hpoll=0; _found=false
         while [[ $_hpoll -lt 240 ]]; do
             sleep 0.5
-            "$TMUX_BIN" has-session -t "$_sess" 2>/dev/null || break
+            "$TMUX_BIN" has-session -t "=$_sess:" 2>/dev/null || break
             pane_accepts_input "$_sess" && { _found=true; break; }
             (( _hpoll++ ))
         done
@@ -271,7 +271,7 @@ spawn_ready_handshake_monitor() {
             exit 0
         fi
         # Guard: don't ping a session that was intentionally killed.
-        "$TMUX_BIN" has-session -t "$_sess" 2>/dev/null || exit 0
+        "$TMUX_BIN" has-session -t "=$_sess:" 2>/dev/null || exit 0
         sleep 2
         log "$_label complete in '$_sess'; sending Ready? to trigger handshake"
         send_ready_handshake "$_sess"
@@ -438,67 +438,65 @@ do_uninstall() {
         _settings="$_dir/.claude/settings.local.json"
         [[ ! -f "$_settings" ]] && continue
         # Remove claude-mux hooks and permission rules
-        if /usr/bin/python3 - "$_settings" 2>/dev/null <<'PYEOF'
-import json, sys
-path = sys.argv[1]
+        if /usr/bin/python3 - "$_settings" "$HOME/.claude-mux" 2>/dev/null <<'PYEOF'
+import json, re, sys
+path, mux_dir = sys.argv[1], sys.argv[2]
 try:
     with open(path) as f: d = json.load(f)
 except Exception: sys.exit(1)
 
-changed = False
+# Only what claude-mux added: Bash(X) / Bash(X *) for X = claude-mux, the older
+# literal */claude-mux, or an absolute path ending in /claude-mux; the home rules
+# and directory for ~/.claude-mux; hooks running claude-mux with one hook flag.
+def is_mux_bash(rule):
+    m = re.fullmatch(r'Bash\((.+?)(?: \*)?\)', rule)
+    if not m:
+        return False
+    x = m.group(1)
+    return x in ('claude-mux', '*/claude-mux') or (x.startswith('/') and x.endswith('/claude-mux'))
 
-# Remove claude-mux hooks: legacy Stop --tipotd, UserPromptSubmit --on-prompt,
-# PreCompact --on-compact, SessionStart --on-clear
+home_rules = {f'{t}({mux_dir}/**)' for t in ('Read', 'Edit', 'Write')}
+hook_re = re.compile(r'(?:.*/)?claude-mux (?:--on-prompt|--on-compact|--on-clear|--tipotd)')
+
+hooks_changed = perms_changed = False
 hooks = d.get('hooks', {})
-for key, suffix in (('Stop', '--tipotd'), ('UserPromptSubmit', '--on-prompt'), ('PreCompact', '--on-compact'), ('SessionStart', '--on-clear')):
-    entries = hooks.get(key, [])
-    kept = [
-        entry for entry in entries
-        if not any(h.get('command', '').endswith(suffix) for h in entry.get('hooks', []))
-    ]
-    if len(kept) != len(entries):
-        changed = True
-        if kept:
-            hooks[key] = kept
-        else:
-            hooks.pop(key, None)
-if changed and not hooks:
-    d.pop('hooks', None)
-
-# Remove claude-mux permission rules
-perms = d.get('permissions', {})
-allow = perms.get('allow', [])
-new_allow = [r for r in allow if 'claude-mux' not in r]
-if len(new_allow) != len(allow):
-    changed = True
-    perms['allow'] = new_allow
-
-# Remove claude-mux additionalDirectories entry
-additional = perms.get('additionalDirectories', [])
-new_additional = [p for p in additional if 'claude-mux' not in p]
-if len(new_additional) != len(additional):
-    changed = True
-    if new_additional:
-        perms['additionalDirectories'] = new_additional
+for key in list(hooks):
+    entries = hooks[key]
+    kept_entries = []
+    for entry in entries:
+        hs = entry.get('hooks', [])
+        kept = [h for h in hs if not hook_re.fullmatch(h.get('command', ''))]
+        if len(kept) != len(hs):
+            hooks_changed = True
+            if not kept:
+                continue
+            entry['hooks'] = kept
+        kept_entries.append(entry)
+    if len(kept_entries) != len(entries) and not kept_entries:
+        del hooks[key]
     else:
-        perms.pop('additionalDirectories', None)
+        hooks[key] = kept_entries
+if hooks_changed and not hooks:
+    d.pop('hooks')
 
-# Clean up empty structures
-if not perms.get('allow'):
-    perms.pop('allow', None)
-if not perms.get('additionalDirectories'):
-    perms.pop('additionalDirectories', None)
-if not perms:
-    d.pop('permissions', None)
+perms = d.get('permissions', {})
+for key, drop in (('allow', lambda r: is_mux_bash(r) or r in home_rules),
+                  ('additionalDirectories', lambda p: p == mux_dir)):
+    items = perms.get(key, [])
+    kept = [i for i in items if not drop(i)]
+    if len(kept) != len(items):
+        perms_changed = True
+        if kept:
+            perms[key] = kept
+        else:
+            perms.pop(key)
+if perms_changed and not perms:
+    d.pop('permissions')
 
-if not changed:
+if not (hooks_changed or perms_changed):
     sys.exit(2)
 
-if d:
-    with open(path, 'w') as f: json.dump(d, f, indent=2)
-else:
-    import os
-    os.remove(path)
+with open(path, 'w') as f: json.dump(d, f, indent=2)
 PYEOF
         then
             (( _count++ ))
@@ -685,7 +683,7 @@ rename_move_command() {
         if [[ -f "$HOME/.claude/homunculus/projects.json" ]]; then
             echo "Would update homunculus registry"
         fi
-        if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+        if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
             echo "Would stop session '$session' and restart as '$(session_name_for_dir "$dst_abs")'"
         fi
         return 0
@@ -693,7 +691,7 @@ rename_move_command() {
 
     # Stop session if running
     local was_running=false
-    if "$TMUX_BIN" has-session -t "$session" 2>/dev/null; then
+    if "$TMUX_BIN" has-session -t "=$session:" 2>/dev/null; then
         was_running=true
         echo "Stopping session '$session'..."
         shutdown_single_session "$session" "true"
