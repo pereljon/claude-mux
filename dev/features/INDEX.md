@@ -12,6 +12,7 @@ verified reality (a doc can claim `ready` before it is). `kind: investigation` d
 
 | Feature | Lifecycle | Target | Status | Severity | Doc |
 |---|---|---|---|---|---|
+| `critical-fixes-262` | ready | 2.6.2 (patch; fixes only) | test plan reviewed 2026-11-28 (Opus, high); ready to build | High (commands act on the wrong session, folder or process) | [critical-fixes-262.md](critical-fixes-262.md) |
 | `session-identity-reply` | ready | 2.5.0 (minor; was 2.4.0, which shipped agents-md-canonica... | READY 2026-08-17. Architect-reviewed twice; second pass APPROVE-WITH-CHANGES, all chang... | N/A (enhancement) — orientation-on-reconnect UX; the current handshake gives no sessi... | [session-identity-reply.md](session-identity-reply.md) |
 
 ## building
@@ -25,6 +26,7 @@ verified reality (a doc can claim `ready` before it is). `kind: investigation` d
 | Feature | Lifecycle | Target | Status | Severity | Doc |
 |---|---|---|---|---|---|
 | `cross-cli-coders` | designing | — | planned (REVISED 2026-09-04: Codex 0.153.2 now has a native hook system, close in shape... | — | [cross-cli-coders.md](cross-cli-coders.md) |
+| `delete-history-cleanup` | designing | 2.7.0 (proposed; --delete removes more data) | reviewed 2026-11-28; A4 to A6 answered; revision pending, after 2.6.2 | Medium (stale history); part 3 is High (wrong folder deleted) | [delete-history-cleanup.md](delete-history-cleanup.md) |
 | `external-prompt-routing` | designing | unscheduled minor (new capability, not a bug fix) | DESIGNED via brainstorm 2026-09-11, verified against live `claude -p` behavior and prim... | N/A (new capability) | [external-prompt-routing.md](external-prompt-routing.md) |
 | `inter-agent-messaging` | designing | UNSCHEDULED — parked behind 3 gates (close exfiltration... | REOPENED (was SHELVED) — discussion-log #15 narrowed the obstacle: a worker boots in ... | N/A (new capability) — but ships a prompt-injection attack surface; see Threat Model | [inter-agent-messaging.md](inter-agent-messaging.md) |
 | `launched-version-detection` | designing | 2.x (minor; notify-only behavior) | REVISED 2026-06-24 (bare-home incident exposed that a truly stale wrapper does NOT re-b... | LOW for the version nudge; HIGH for the degraded-launch case (a stale | [launched-version-detection.md](launched-version-detection.md) |
