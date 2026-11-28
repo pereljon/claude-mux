@@ -19,6 +19,10 @@
 ### Commands can act on the wrong session or folder (fix on branch `critical-fixes-262`)
 **Severity:** High, in released code. Found 2026-11-28; findings F1 to F4 in `dev/features/delete-history-cleanup-tests.md`. A bare `tmux -t NAME` matches a longer running name, `--delete` trusts the pane directory of any same-named session, and duplicate names resolve to the first folder. Reproduced by the reviewer in a scratch setup: `--delete api` also killed `api-server`.
 
+### `--get-mode` reports `unknown` for default mode
+**Severity:** Low. Reported 2026-11-28 by `home` (installed 2.6.1). After `--permission-mode default client-manager`, `--get-mode client-manager` printed `unknown` twice; the process had `--permission-mode default`. `get_session_mode` (`src/30-helpers.sh`) returns `default` only when the bottom 4 pane lines contain `? for shortcuts`. Inferred, not verified: Claude Code 2.1.332 shows other footer text in default mode. Same class as the 2.6.1 auto fix.
+- [ ] Capture the default-mode footer on a scratch session, then match it.
+
 ### History folder name is wrong above 200 characters
 **Severity:** Low. Found 2026-11-28. Claude Code truncates the name and appends a hash; `encode_claude_path` does not, so `--move` and `--rename` miss or misname the history.
 
