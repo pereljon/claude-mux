@@ -12,7 +12,6 @@ verified reality (a doc can claim `ready` before it is). `kind: investigation` d
 
 | Feature | Lifecycle | Target | Status | Severity | Doc |
 |---|---|---|---|---|---|
-| `critical-fixes-262` | ready | 2.6.2 (patch; fixes only) | test plan reviewed 2026-11-28 (Opus, high); ready to build | High (commands act on the wrong session, folder or process) | [critical-fixes-262.md](critical-fixes-262.md) |
 | `session-identity-reply` | ready | 2.5.0 (minor; was 2.4.0, which shipped agents-md-canonica... | READY 2026-08-17. Architect-reviewed twice; second pass APPROVE-WITH-CHANGES, all chang... | N/A (enhancement) — orientation-on-reconnect UX; the current handshake gives no sessi... | [session-identity-reply.md](session-identity-reply.md) |
 
 ## building
@@ -59,6 +58,7 @@ verified reality (a doc can claim `ready` before it is). `kind: investigation` d
 | `auto-restore` | shipped | — | — | — | [auto-restore.md](auto-restore.md) |
 | `claude-code-upgrade-detection` | shipped | — | — | — | [claude-code-upgrade-detection.md](claude-code-upgrade-detection.md) |
 | `clear-ready-handshake` | shipped | 2.2.0 (minor) — new always-on hook + new capability (cl... | SHIPPED in v2.2.0 (committed 3542d98, RELEASED 2026-07-23, deployed to ~/bin). Code rev... | N/A (enhancement) — UX parity with compact; clear currently gives no confirmation and... | [clear-ready-handshake.md](clear-ready-handshake.md) |
+| `critical-fixes-262` | shipped | 2.6.2 (patch; fixes only) | SHIPPED in v2.6.2 on 2026-11-28; live-checked on the real tmux server | High (commands act on the wrong session, folder or process) | [critical-fixes-262.md](critical-fixes-262.md) |
 | `home-prompt-split` | shipped | 2.1.0 (minor — changes session-visible injection behavi... | SHIPPED in v2.1.0 (committed aa6627c, RELEASED 2026-07-23, deployed to ~/bin). Architec... | — | [home-prompt-split.md](home-prompt-split.md) |
 | `ignore-path-prefixes` | shipped | — | SHIPPED in v2.5.0 on 2026-11-14 | — | [ignore-path-prefixes.md](ignore-path-prefixes.md) |
 | `make-codemap` | shipped | 2.0.x (patch; dev-tooling, no runtime change) | IMPLEMENTED 2026-06-19 (dev-tooling; claude-mux artifact byte-identical, no release) | N/A (developer-tooling) — but it closes the structural-doc-drift class that produced ... | [make-codemap.md](make-codemap.md) |

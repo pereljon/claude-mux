@@ -2,7 +2,7 @@
 
 All notable changes to claude-mux are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [2.6.2] - 2026-11-28
 
 ### Fixed
 - **Commands act only on the session they name.** tmux matched a name by prefix, so with `api` stopped and `api-server` running, `--shutdown`, `--restart`, `--start`, `--protect`, `--rename`, `--delete` and others acted on `api-server`. Stopping `api` while `api-server` ran could kill both. Every tmux target is now exact, and `make check` rejects any other form. `-t NAME` no longer attaches by prefix.

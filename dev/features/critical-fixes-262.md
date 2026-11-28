@@ -1,8 +1,8 @@
 ---
 kind: feature
-lifecycle: ready
+lifecycle: shipped
 feature: critical-fixes-262
-status: test plan reviewed 2026-11-28 (Opus, high); ready to build
+status: SHIPPED in v2.6.2 on 2026-11-28; live-checked on the real tmux server
 target_version: 2.6.2 (patch; fixes only)
 severity: High (commands act on the wrong session, folder or process)
 related: code-review-2026-11-28-tests.md, delete-history-cleanup.md

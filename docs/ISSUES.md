@@ -13,10 +13,12 @@
 **Severity:** High; 4 Critical to fix, 3 Critical waiting on the user. Found 2026-11-28. Findings and triage: `dev/features/code-review-2026-11-28-tests.md` (CR1 to CR36).
 - [x] B1, B2, B4 answered (resolved 2026-11-28, user, `ok`): back up and keep config on reconfigure; list nested projects and refuse without `--force`; releases 2.6.2 (CR1 to CR4, exact targeting), 2.7.0 (history cleanup, CR6, CR8 to CR17), 2.7.1 (CR5, CR18 to CR27).
 - [x] B3 (resolved 2026-11-28, user, `firm`): launching every session with `--permission-mode auto` is intended; CR7 dropped.
-- [/] 2.6.2: built and reviewed on branch `critical-fixes-262` (CR1 to CR4, F1 to F4); awaiting merge, deploy and live check.
-- [ ] 2.7.0 and 2.7.1.
+- [x] 2.6.2 (resolved 2026-11-28): CR1 to CR4 and F1 to F4 fixed, merged, deployed, live-checked and released.
+- [ ] Next, after a clear: 2.7.0 design and test plan (history cleanup per `delete-history-cleanup.md`, revised with F5 to F14; CR6; CR8 to CR17), with an independent Opus test-plan review, an Opus implementer and an Opus pre-merge review, as for 2.6.2. Approved by the user 2026-11-28 (C5).
+- [ ] Then 2.7.1 (CR5, CR18 to CR27).
+- [ ] Tell `client-manager` when 2.7.0 ships: `--delete` then clears history; its `--shutdown --fresh` workaround can go.
 
-### Commands can act on the wrong session or folder (fix on branch `critical-fixes-262`)
+### Commands can act on the wrong session or folder (resolved 2026-11-28, v2.6.2)
 **Severity:** High, in released code. Found 2026-11-28; findings F1 to F4 in `dev/features/delete-history-cleanup-tests.md`. A bare `tmux -t NAME` matches a longer running name, `--delete` trusts the pane directory of any same-named session, and duplicate names resolve to the first folder. Reproduced by the reviewer in a scratch setup: `--delete api` also killed `api-server`.
 
 ### `--get-mode` reports `unknown` for default mode
@@ -29,15 +31,15 @@
 ### Deleting the calling session may not delete the project
 **Severity:** Medium, unverified. Found 2026-11-28. `delete_command` stops the session before it moves the folder, so the stop can kill the command itself, as in self-rename.
 
-### Release state: 2.6.1 released; translations updated
-**Status:** v2.6.1 released 2026-11-26 from `main`: the `--get-mode` auto fix. v2.6.0 released 2026-11-26 from `main`: the session name prefix marker. v2.5.0 released 2026-11-14 from `main`. It ships kill (`--shutdown --fresh`), the readiness-gate follow-ups, `IGNORE_PATH_PREFIXES`, and the release review's kill fixes. v2.4.4 and v2.4.5 were released from a side line, so `v2.4.5` is not an ancestor of `main`; their changes reached `main` as separate commits.
+### Release state: 2.6.2 released
+**Status:** v2.6.2 released 2026-11-28 from `main`: exact tmux targets, strict name resolution, and fixes for CR1 to CR4 (`dev/features/critical-fixes-262.md`); README unchanged, so translations need no pass. v2.6.1 released 2026-11-26 from `main`: the `--get-mode` auto fix. v2.6.0 released 2026-11-26 from `main`: the session name prefix marker. v2.5.0 released 2026-11-14 from `main`. It ships kill (`--shutdown --fresh`), the readiness-gate follow-ups, `IGNORE_PATH_PREFIXES`, and the release review's kill fixes. v2.4.4 and v2.4.5 were released from a side line, so `v2.4.5` is not an ancestor of `main`; their changes reached `main` as separate commits.
 - [x] Translation pass for 2.5.0 and 2.6.0 (done 2026-11-26): the 12 `translations/README.*.md` now match `README.md`. They had last been updated at v1.15.0, so the pass covered every README change since then. Not covered: `FAQ.*.md` and `ISSUES.*.md` translations.
 - [ ] `README.md` language switcher reads `한국語` (mixed Hanja) where the translations read `한국어`.
 - [x] Merged branches removed (resolved 2026-11-26): `hook-session-guard`, `ignore-path-prefixes`, `release-review-fixes`, `session-name-prefix`.
 
 ### Deferred findings from the 2.5.0 release review
 **Severity:** Low, except the first item. Found 2026-11-14. Findings and resolutions: `dev/features/shutdown-fresh-tests.md`.
-- [/] Other named commands may share the prefix-match bug fixed in `--shutdown NAME` (confirmed 2026-11-28; fixed on branch `critical-fixes-262` for 2.6.2): a bare `tmux -t NAME` matches a running session by prefix when NAME is not running. Not checked: `--restart NAME`, `-s`, `--permission-mode`, `--get-mode`. Fix direction: target `=NAME`.
+- [x] Other named commands shared the prefix-match bug fixed in `--shutdown NAME` (resolved 2026-11-28, v2.6.2): a bare `tmux -t NAME` matches a running session by prefix when NAME is not running. Not checked: `--restart NAME`, `-s`, `--permission-mode`, `--get-mode`. Fix direction: target `=NAME`.
 - [ ] Kill messages: a failed clear followed by a successful plain stop exits 0, so a script cannot see the fallback.
 - [ ] Uncertain: a multi-name kill takes about 10 seconds per session, so 12 or more can pass the Bash tool's 2-minute timeout. A kill interrupted after the clear leaves the session running and cleared, without its `.claudemux-running` marker.
 - [ ] Injection text: `src/10-flags.sh` lists "kill this session" as a kill, but the trigger refuses it; the "end this session" rule's "otherwise confirm first" branch has no question to combine with; the NAME-resolution rule does not list kill in the running-session (`-l`) group.
