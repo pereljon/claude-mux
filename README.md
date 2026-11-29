@@ -149,7 +149,7 @@ Prints the full list of conversational commands
 
 **These commands work in any language.** If you type the equivalent in Spanish, Japanese, Hebrew, or any other language, Claude infers the intent and runs the matching command.
 
-**Type `help` inside any session to see the full command list.**
+**Say `claude-mux help` inside any session to see the full command list.**
 
 ## More
 

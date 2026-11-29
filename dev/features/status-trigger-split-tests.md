@@ -12,7 +12,7 @@ Save the prompt first: `bash ./claude-mux --print-system-prompt zz-test > P.txt`
 | S2 | `grep -c` in `P.txt` for each of: `user says: agent status`, `user says: sessions status`, `user says: claude-mux help`, `user says: claude-mux tip`, `is exactly \`Ready?\``, `user says: stop this session / shut down this session`, the bare-word rule's first words, `(used for "claude-mux help")` | Each 1 |
 | S3 | `diff` the `--print-system-prompt zz-test` output of the `main` build (`git show main:claude-mux`) against the branch build | Only the changed trigger lines, the bare-word rule and the Reference lookups line differ; `list active sessions`, `list <STATUS> sessions`, the `ready` reply text and the any-language rule are unchanged |
 | S4 | `bash ./claude-mux --guide`: `grep -xE '  (status\|help\|tip)'` and `grep -x '  stop / shut down this session / stop session \[NAME\]'` | No match; the new phrases are present |
-| S5 | `grep -rnE 'user says:? (status\|help\|tip)\b\|says "(status\|help\|tip)"\|Say: "(status\|help\|tip)"\|^  (status\|help\|tip)$\|"(status\|help\|tip)" in any session\|send "(status\|tip)"\|^(status\|tip)$' src README.md docs dev internal` | Hits only in the excluded files below |
+| S5 | `grep -rnE 'user says:? (status\|help\|tip)\b\|says "(status\|help\|tip)"\|Say: "(status\|help\|tip)"\|^  (status\|help\|tip)$\|"(status\|help\|tip)" in any session\|send "(status\|tip)"\|^(status\|tip)$\|Type `(status\|help\|tip)`' src README.md docs dev internal` | Hits only in the excluded files below |
 | S6 | `make check` | Passes |
 
 S5 excluded files, kept as history: `CHANGELOG.md`; `docs/ISSUES.md`; the dated posts `internal/hn-post.md`, `internal/reddit-*.md`, `internal/producthunt-post.md`, `internal/devto-post.md`; feature docs other than this one. `translations/` is excluded until the release's translation pass (design: Docs).
@@ -92,3 +92,11 @@ Independent review of the first draft (status only), 2026-11-28, Sonnet.
 | 6 | Live launch steps missing | Fixed: Live checks; model checks moved to headless runs | Feature must be exercised for real |
 | 7 | Near-variants and non-English bare word untested | Fixed: M4, M12, three runs | The design's reason for the bare-word rule |
 | 8 | Both launch paths unconfirmed | Fixed: L1 (launch) and L2 (restart) | Cheap; covers both callers |
+
+Pre-merge review of `f67b234`, 2026-11-28, Sonnet. Verdict: no code or behavior defects.
+
+| # | Finding | Outcome | Reason |
+|---|---------|---------|--------|
+| P1 | `README.md:152` still said "Type `help`"; S5 missed that phrasing | Fixed: README line; S5 widened | Breaks the design's docs list (README) |
+| P2 | Design `lifecycle:` and `status:` stale; this review unrecorded | Fixed: `lifecycle: building`, status line, this table | Breaks the AGENTS.md rule to record review findings |
+| P2a | L2 (restart) not exercised live | Dropped | No trigger: the restart path calls the same `build_system_prompt`, and this change does not touch the call |
