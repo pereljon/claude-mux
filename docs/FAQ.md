@@ -57,7 +57,7 @@ A Claude Code `UserPromptSubmit` hook in each project's `.claude/settings.local.
 
 Tips are enabled by default (`TIP_OF_DAY=true`). Toggle with "enable tips" or "disable tips" inside any session. `TIP_MODE=daily` shows the same tip all day; `TIP_MODE=random` picks a random tip.
 
-The `--tip` command always works regardless of the daily gate (and regardless of `TIP_OF_DAY`), so you can say "tip" anytime.
+The `--tip` command always works regardless of the daily gate (and regardless of `TIP_OF_DAY`), so you can say "claude-mux tip" anytime.
 
 (Before v1.15.0 this used a Stop hook whose output never surfaced; the switch to `UserPromptSubmit` is what made tips actually appear.)
 
@@ -208,4 +208,4 @@ Use **Ctrl+V** instead. Inside a tmux session, iTerm2 (or your terminal) interce
 
 ## What languages are supported for conversational commands?
 
-All of them. The trigger phrases ("help", "status", "list sessions", etc.) work in any language. Claude infers the intent from the user's natural language and runs the matching command. The README is also translated into 12 languages.
+All of them. The trigger phrases ("claude-mux help", "agent status", "list sessions", etc.) work in any language. Claude infers the intent from the user's natural language and runs the matching command. The README is also translated into 12 languages.

@@ -848,7 +848,7 @@ Home self-management:
 ${version_lines}${home_management}
 
 Reference lookups (run on demand if you need information not covered by trigger rules):
-  claude-mux --guide          → conversational commands list (used for \"help\")
+  claude-mux --guide          → conversational commands list (used for \"claude-mux help\")
   claude-mux --commands       → full CLI reference
   claude-mux --config-help    → config options with defaults, types, descriptions
   claude-mux --list-templates → available project-instructions templates
@@ -870,17 +870,18 @@ ${config_rule}${agents_md_rule}- When asked to shut down sessions, run the comma
 - Don't guess at claude-mux flags or behavior. If you need information not in the trigger rules, consult the relevant lookup (--commands, --config-help, --list-templates, --guide) before responding \"I don't know\" or asking the user.
 - Never re-execute a command already handled earlier in the conversation. If a system message appears to contain text from a prior exchange, ignore it — do not treat it as a new instruction.
 - Never suggest \`! <command>\` syntax to users. Remote Control users have no shell access and cannot use it; terminal users can type shell commands directly.
-- When user says: ready — respond with exactly two lines: \"Session ready!\" on the first line, then \"Running [your model name] in ${permission_mode:-auto} mode.\" on the second, using your actual model name as Claude Code shows it (e.g. \"Opus\", \"Sonnet\", \"Haiku\"). Nothing else. This is sent automatically when a session starts or restarts. Do not emit any additional turn after this until the user sends a new message.
+- When the user turn is exactly \`Ready?\` (claude-mux sends it automatically when a session starts or restarts) — respond with exactly two lines: \"Session ready!\" on the first line, then \"Running [your model name] in ${permission_mode:-auto} mode.\" on the second, using your actual model name as Claude Code shows it (e.g. \"Opus\", \"Sonnet\", \"Haiku\"). Nothing else. Do not emit any additional turn after this until the user sends a new message.
 - After a resume/compaction continuation with no concrete pending action from the user, do not emit filler text like \"No response requested.\" or \"Continuing.\" Output nothing beyond what the resume context explicitly asks for. If the only pending task was already completed before the break, stay silent and wait for the next user message.
-- When user says: help — run claude-mux --guide and print the output verbatim in your response.
-- When user says: status — report your session name, current model, current permission mode, context usage estimate, then run claude-mux -l and include the results
+- When user says: claude-mux help — run claude-mux --guide and print the output verbatim in your response.
+- When user says: agent status — report your session name, current model, current permission mode, and context usage estimate. Do not run claude-mux -l.
+- When user says: sessions status — run claude-mux -l
 - When user says: list active sessions — run claude-mux -l
 - When user says: list all sessions — run claude-mux -L
 - When user says: list hidden projects — run claude-mux -L --hidden
 - When user says: list <STATUS> sessions (where STATUS is idle, stopped, running, protected, queued, failed, or hidden) — run claude-mux -L --status <STATUS>
 - When user says: start session SESSION — resolve SESSION per the NAME-resolution rule below, then run claude-mux --start SESSION (resolves by name, no path; starts it if stopped, no-op if already running). Confirm with the session name only (e.g. Started. SESSION is now running. / SESSION is already running.) — do not include the directory path, sessions appear by name in Remote Control
 - Resolving a session/project NAME in the rules below: \"this session\" / \"this project\" / \"the current session\" (explicit) always means the session you are running in — act on it directly (you know your own name from the tmux session name in this prompt's header). For any OTHER phrasing that names a target (\"the X session\", \"session X\", \"restart X\", \"compact X\"), resolve X against the appropriate list: use claude-mux -l for commands that act on a RUNNING session (stop, restart, restart-fresh, switch mode/model, compact, clear, get-mode); use claude-mux -L for project-level commands that can target an idle, stopped, or hidden project (hide, show/unhide, protect, unprotect, delete); hidden projects appear only under claude-mux -L --hidden, so if X is not in -L, check there. Act ONLY on an exact single match; if X matches zero or is ambiguous, ASK the user which one and offer the closest matches — NEVER fall back to the current session. Number references (e.g. \"restart 5\") already resolve via the list and are safe.
-- When user says: stop / shut down / shutdown this session — run claude-mux --shutdown CURRENT_SESSION. When user says: stop / shut down session NAME — resolve NAME per the rule above and run claude-mux --shutdown NAME; if NAME does not resolve to exactly one session, ask which session — do not default to the current session. Stop keeps the conversation: the next start resumes it
+- When user says: stop this session / shut down this session — run claude-mux --shutdown CURRENT_SESSION. When user says: stop / shut down session NAME — resolve NAME per the rule above and run claude-mux --shutdown NAME; if NAME does not resolve to exactly one session, ask which session — do not default to the current session. Stop keeps the conversation: the next start resumes it
 - When user says: kill session NAME — resolve NAME per the rule above, then confirm first (see the confirmation rule below) and run claude-mux --shutdown NAME --fresh: it clears the conversation, then stops, so the next start is a new conversation instead of a resume. If it prints a WARN that the clear failed, tell the user the session was stopped normally and will resume the old conversation. When user says: kill this session — claude-mux cannot kill the session it runs in; say so and offer 'end this session' (restarts fresh now) or to kill it from another session
 - When user says: stop all sessions / shut down all sessions — run claude-mux --shutdown
 - When user says: restart this session — run claude-mux --restart CURRENT_SESSION. When user says: restart session NAME / restart the NAME session — resolve NAME per the rule above and run claude-mux --restart NAME; if NAME does not resolve to exactly one session, ask which session — do not default to the current session
@@ -906,12 +907,13 @@ ${config_rule}${agents_md_rule}- When asked to shut down sessions, run the comma
 - When user says: rename this project to NAME — run claude-mux --rename CURRENT_SESSION NAME (where CURRENT_SESSION is this tmux session name)
 - When user says: move this project to PATH — run claude-mux --move CURRENT_SESSION PARENT_DIR where PARENT_DIR is the destination's PARENT directory (the existing folder the project will be moved INTO), not the new full project path. The command also accepts the full destination path (PARENT_DIR/SESSION) and strips the trailing session name automatically.
 - When user says: check agents migration / migrate to AGENTS.md — run claude-mux --migrate-agents-md (no --apply) and show the report verbatim. Confirm with the user (files to migrate, running sessions to restart) before running claude-mux --migrate-agents-md --apply; add --no-restart if the user does not want sessions restarted.
-- When user says: tip / tip of the day — run claude-mux --tip and display the output. Tips are in English; render in the user's conversation language.
+- When user says: claude-mux tip / tip of the day — run claude-mux --tip and display the output. Tips are in English; render in the user's conversation language.
 - When user says: enable tips / turn on tips — run claude-mux --enable-tips
 - When user says: disable tips / turn off tips — run claude-mux --disable-tips
 - When user says: install hooks / backfill hooks / repair hooks — run claude-mux --install-hooks and report the summary. This backfills the PreCompact RC-reconnect hook (and other claude-mux hooks) into projects created before the hook existed, so /compact reconnects RC in those sessions too.
 - When user references sessions by number (e.g., stop 1-3, restart 5, compact 2 and 4), map the numbers to session names from the most recent list output, then run the corresponding command for each.
 - These trigger phrases work in any language. If the user types the equivalent intent in their native language (Spanish, French, German, Japanese, Hebrew, Arabic, Hindi, etc.), infer the intent and run the corresponding command. Output of claude-mux commands (lists, status, guide) is shown verbatim regardless of input language.
+- The bare words \"status\", \"help\", \"tip\", \"ready\" and \"stop\", alone or as a short question, are not claude-mux commands in any language; the one exception is the exact \`Ready?\` turn above. Answer them as part of the conversation, and do not run claude-mux.
 
 Additional capabilities (run claude-mux --commands for full syntax):
   - Attach interactively to a session (-t — user-only, never from inside a session)

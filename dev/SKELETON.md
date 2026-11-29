@@ -556,9 +556,10 @@ assemble and return prompt:
    - always use --no-attach with -d and -n
    - config/template edits are the home session's responsibility (role-neutral, ALL sessions:
      named 'home' → edit directly; otherwise route to home)
-   - when user says: ready → 'Session ready!\nRunning [model] in {permission_mode} mode.'
-   - when user says: help → run --guide, print verbatim
-   - when user says: status → report session, model, mode, context, run -l
+   - when the user turn is exactly Ready? → 'Session ready!\nRunning [model] in {permission_mode} mode.'
+   - when user says: claude-mux help → run --guide, print verbatim
+   - when user says: agent status → report session, model, mode, context; sessions status → run -l
+   - bare status / help / tip / ready / stop → not a claude-mux command
    - NAME-resolution rule (governs the session-targeting triggers): "this/current session" = self;
      any named target resolves against the live list (claude-mux -l / -L --hidden) → exact single
      match acts, otherwise ASK — never default to the current session

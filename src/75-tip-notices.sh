@@ -4,7 +4,7 @@
 tip_of_day() {
     # Tips array — sourced from internal/tips.md. Keep in sync.
     local tips=(
-        "Say \"status\" in any session to see your session name, current model, permission mode, and context usage — all at once."
+        "Say \"agent status\" in any session to see your session name, current model, permission mode, and context usage. Say \"sessions status\" to list running sessions."
         "Say \"list all sessions\" to see every project claude-mux knows about, including ones that aren't currently running."
         "Say \"switch this session to plan mode\" to enable Plan permission mode without restarting. Claude handles the Shift+Tab navigation itself."
         "Say \"switch this session to yolo\" to enable bypassPermissions mode. No restart needed — Claude navigates the mode cycle automatically."
@@ -15,13 +15,13 @@ tip_of_day() {
         "The home session launches at login and is always protected from accidental shutdown. It's your default Remote Control entry point when nothing else is running."
         "If the home session crashes or gets shut down, the LaunchAgent relaunches it automatically within about 60 seconds."
         "Say \"update claude-mux\" from any session. Claude warns you that all sessions will restart, asks for confirmation, then handles the update."
-        "Say \"tip\" in any session to get a usage tip on demand."
+        "Say \"claude-mux tip\" in any session to get a usage tip on demand."
         "Say \"protect this session\" to prevent accidental shutdown. The protection marker travels with the folder if you move or rename the project."
         "Say \"hide this project\" to remove it from session listings. Useful for archived or inactive projects you don't want cluttering the list."
         "Say \"show this project\" or \"unprotect this session\" to reverse hiding or protection."
         "Say \"what mode is this session\" to check your current permission mode: bypassPermissions, acceptEdits, plan, or default."
         "Trigger phrases work in any language. \"Cambia esta sesión a plan mode\" and \"このセッションをHaikuに切り替えて\" both work — Claude infers the intent."
-        "Say \"help\" in any session to see all available conversational commands. Say \"list active sessions\" vs \"list all sessions\" for different levels of detail."
+        "Say \"claude-mux help\" in any session to see all available conversational commands. Say \"list active sessions\" vs \"list all sessions\" for different levels of detail."
         "Say \"start new session in ~/projects/new-thing\" with a template name to create a project with git init, permissions, and an AGENTS.md from your template library."
         "Templates live in \`~/.claude-mux/templates/\`. Say \"list templates\" to see what's available, or \"save this as a template named NAME\" to add one."
         "Config lives in \`~/.claude-mux/config\`. Run \`claude-mux --config-help\` to see every option with its default value, type, and description."

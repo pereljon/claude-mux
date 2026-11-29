@@ -56,8 +56,11 @@ Remote Control promises Claude Code from anywhere - but without session manageme
 This is how you use claude-mux day to day. Every session is injected with commands so Claude can manage sessions, switch models, send slash commands, and create new projects - all from inside the conversation. You don't need to remember CLI flags.
 
 ```
-Say: "status"
-Reports session name, model, permission mode, context usage, and lists all sessions
+Say: "agent status"
+Reports this session's name, model, permission mode, and context usage
+
+Say: "sessions status"
+Lists running sessions (same as "list active sessions")
 
 Say: "list active sessions"
 Shows all running sessions with their status
@@ -128,7 +131,7 @@ Copies AGENTS.md (or CLAUDE.md) to ~/.claude-mux/templates/web.md
 Say: "check agents migration" / "migrate to AGENTS.md"
 Reports (read-only) which CLAUDE.md files can move to AGENTS.md; on confirmation renames them tree-wide and restarts the running sessions under the base directory
 
-Say: "tip"
+Say: "claude-mux tip"
 Prints a tip - same tip all day, or random if TIP_MODE=random is set
 
 Say: "enable tips" / "disable tips"
@@ -140,7 +143,7 @@ Warns that all sessions will restart, asks for confirmation, then updates and re
 Say: "stop all sessions"
 Gracefully exits all managed sessions
 
-Say: "help"
+Say: "claude-mux help"
 Prints the full list of conversational commands
 ```
 
