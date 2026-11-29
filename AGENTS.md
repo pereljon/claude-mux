@@ -4,7 +4,7 @@
 
 **claude-mux**: persistent Claude Code sessions in tmux. Shell script + macOS LaunchAgent. Deliverables: `claude-mux`, `install.sh`, `config.example`, `com.user.claude-mux.plist`.
 
-This is an open-source project with external users. Treat it accordingly: safety, portability, stability matter.
+This is an open-source project with external users. It supports macOS and runs under the system `/bin/bash` (Bash 3.2: no associative arrays, no `mapfile`). On Linux, `install.sh` installs the script without the LaunchAgent. Keep documented CLI flags, config keys and conversational triggers stable; change them under the deprecation policy in `dev/IMPLEMENTATION-SPEC.md`.
 
 ## Design Principles
 
