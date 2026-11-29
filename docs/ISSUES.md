@@ -4,13 +4,14 @@
 
 ### Bare-word triggers removed (in progress, ships in 2.7.0)
 **Severity:** Low; the `stop` part Medium. Requested 2026-11-28 by the user. Design and test plan: `dev/features/status-trigger-split.md` (branch `status-trigger-split`). "status", "help", "tip", "ready" and "stop" alone no longer trigger claude-mux.
-- [ ] Finish tests, pre-merge review, merge to `main`.
+- [x] Tests, pre-merge review, merge to `main` (resolved 2026-11-28, merge `b1f1c5a`).
 - [ ] 2.7.0 translation pass: the `translations/README.*.md` blocks for "status", "tip" and "help", and `translations/FAQ.*.md`.
 
 ### Delete removes Claude Code history; move and rename protect it (in progress)
 **Severity:** Medium; one part High. Design and test plan: `dev/features/delete-history-cleanup.md` (branch `delete-history-cleanup`). Requested by `client-manager`.
 - [x] Independent review of the design (resolved 2026-11-28): findings F1 to F14 in the test plan.
 - [x] A4 to A6 answered (resolved 2026-11-28, user, `ok`): exact, unambiguous targets everywhere, moved to 2.6.2 (`critical-fixes-262.md`); move and rename keep a shared history and warn; this feature ships in 2.7.0.
+- [ ] Add to the design (E1, 2026-11-28, user, `firm`): move and rename also carry the history folders of worktrees (`<enc>--claude-worktrees-<name>`) and subfolders, and run `git worktree repair` for worktrees inside the project. Today they rename only the root's history folder and leave git worktree links pointing at the old path.
 - [ ] Revise the design and test plan; the user approves the test plan.
 - [ ] Build, test, review, release; then tell `client-manager` the version and whether its `--shutdown --fresh` workaround is still needed.
 

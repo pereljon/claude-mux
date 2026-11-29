@@ -107,3 +107,4 @@ Moved to 2.6.2 (`critical-fixes-262.md`), approved 2026-11-28.
 - 2026-11-28: move the history folder to the trash. Rejected: `/clear` before delete (needs a running session, leaves the old transcript and memory).
 - 2026-11-28 (proposed): do not call `claude purge`. It deletes permanently. For a subfolder of a git repository, its dry run also listed the repository's `~/.claude.json` entry. For a parent folder, it listed the history of nested folders. Observed with `--dry-run` on a scratch `CLAUDE_CONFIG_DIR`.
 - 2026-11-28: move and rename refuse when the destination history exists (user). Rejected: merge the folders.
+- 2026-11-28 (user, `firm`): move and rename also carry the history folders of worktrees and subfolders inside the project, and run `git worktree repair` for worktrees inside it. Design pending in the revision. Rejected: renaming the root's history folder only.

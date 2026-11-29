@@ -2,7 +2,7 @@
 kind: feature
 lifecycle: building
 feature: status-trigger-split
-status: built and tested on branch 2026-11-28; pre-merge review fixed; awaiting merge approval; ships in 2.7.0
+status: merged to main 2026-11-28 (b1f1c5a); not deployed; ships in 2.7.0
 target_version: 2.7.0 (minor; removes conversational triggers)
 severity: Low (usability); the `stop` part is Medium (can stop a session the user meant to keep)
 ---

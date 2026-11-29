@@ -19,7 +19,7 @@ verified reality (a doc can claim `ready` before it is). `kind: investigation` d
 | Feature | Lifecycle | Target | Status | Severity | Doc |
 |---|---|---|---|---|---|
 | `hook-session-guard` | building | 2.5.0 (minor), alongside --shutdown --fresh | BUILT 2026-10-28 on branch hook-session-guard; tests pass (see -tests.md); awaiting cod... | Medium (a compaction or clear outside claude-mux types "Ready?" into an unrelated live ... | [hook-session-guard.md](hook-session-guard.md) |
-| `status-trigger-split` | building | 2.7.0 (minor; removes conversational triggers) | built and tested on branch 2026-11-28; pre-merge review fixed; awaiting merge approval;... | Low (usability); the `stop` part is Medium (can stop a session the user meant to keep) | [status-trigger-split.md](status-trigger-split.md) |
+| `status-trigger-split` | building | 2.7.0 (minor; removes conversational triggers) | merged to main 2026-11-28 (b1f1c5a); not deployed; ships in 2.7.0 | Low (usability); the `stop` part is Medium (can stop a session the user meant to keep) | [status-trigger-split.md](status-trigger-split.md) |
 
 ## designing
 
