@@ -46,12 +46,13 @@ guide() {
     cat << 'EOF'
 claude-mux conversational commands:
 
-  help
-  status
+  claude-mux help
+  agent status (this session: name, model, mode, context)
+  sessions status (list running sessions)
   list active sessions
   list all sessions
   start session [SESSION]
-  stop / shut down this session / stop session [NAME]
+  stop this session / shut down this session / stop session [NAME]
   kill this session / kill session [NAME] (stop; next start is a new conversation)
   stop all sessions / shut down all sessions
   restart this session / restart session [NAME]
@@ -72,7 +73,7 @@ claude-mux conversational commands:
   protect this session / unprotect this session
   give projects under [FOLDER] the name prefix [PREFIX]
   check agents migration / migrate to AGENTS.md
-  tip / tip of the day
+  claude-mux tip / tip of the day
   enable tips / disable tips
 EOF
 }

@@ -2,6 +2,11 @@
 
 ## Open
 
+### Bare-word triggers removed (in progress, ships in 2.7.0)
+**Severity:** Low; the `stop` part Medium. Requested 2026-11-28 by the user. Design and test plan: `dev/features/status-trigger-split.md` (branch `status-trigger-split`). "status", "help", "tip", "ready" and "stop" alone no longer trigger claude-mux.
+- [ ] Finish tests, pre-merge review, merge to `main`.
+- [ ] 2.7.0 translation pass: the `translations/README.*.md` blocks for "status", "tip" and "help", and `translations/FAQ.*.md`.
+
 ### Delete removes Claude Code history; move and rename protect it (in progress)
 **Severity:** Medium; one part High. Design and test plan: `dev/features/delete-history-cleanup.md` (branch `delete-history-cleanup`). Requested by `client-manager`.
 - [x] Independent review of the design (resolved 2026-11-28): findings F1 to F14 in the test plan.
@@ -798,7 +803,9 @@ Conversational triggers and/or CLI flags for managing Claude Code's per-project 
 
 **How to apply:** Not yet scoped for a specific release. Consider alongside other v2.0 features.
 
-### Conversational trigger robustness: bare one-word triggers under contention (help, status, tip, ...)
+### Conversational trigger robustness: bare one-word triggers under contention (help, status, tip, ...) (resolved 2026-11-28 by `status-trigger-split`)
+
+Superseded by the user's 2026-11-28 decision: the bare words no longer trigger claude-mux (`dev/features/status-trigger-split.md`). The text below is the original 2026-06-17 analysis.
 
 **Raised 2026-06-17; slotted to v2.x (aligns with v2.2 Agent network).** Some
 triggers are deliberately **bare single common words**: `help` -> `claude-mux

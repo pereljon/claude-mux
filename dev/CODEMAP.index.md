@@ -21,12 +21,12 @@ _(no function definitions)_
 | Function | Line |
 |---|---|
 | `guide` | 45 |
-| `echo_hint` | 82 |
-| `echo_hint_end` | 88 |
-| `commands_help` | 96 |
-| `config_help` | 164 |
-| `usage` | 290 |
-| `set_command` | 360 |
+| `echo_hint` | 83 |
+| `echo_hint_end` | 89 |
+| `commands_help` | 97 |
+| `config_help` | 165 |
+| `usage` | 291 |
+| `set_command` | 361 |
 
 ### `src/20-config.sh`
 
@@ -259,8 +259,8 @@ _(no function definitions)_
 | `claude_running_in_session` | `src/30-helpers.sh:581` |
 | `claude_version_line` | `src/30-helpers.sh:740` |
 | `clear_session_for_fresh` | `src/40-shutdown.sh:73` |
-| `commands_help` | `src/10-flags.sh:96` |
-| `config_help` | `src/10-flags.sh:164` |
+| `commands_help` | `src/10-flags.sh:97` |
+| `config_help` | `src/10-flags.sh:165` |
 | `confirm_model_switch` | `src/55-session-launch.sh:29` |
 | `create_claude_session` | `src/55-session-launch.sh:213` |
 | `create_new_project` | `src/80-templates-restore.sh:92` |
@@ -273,8 +273,8 @@ _(no function definitions)_
 | `do_install` | `src/30-helpers.sh:335` |
 | `do_uninstall` | `src/75-tip-notices.sh:423` |
 | `do_update` | `src/30-helpers.sh:131` |
-| `echo_hint_end` | `src/10-flags.sh:88` |
-| `echo_hint` | `src/10-flags.sh:82` |
+| `echo_hint_end` | `src/10-flags.sh:89` |
+| `echo_hint` | `src/10-flags.sh:83` |
 | `enable_tips` | `src/75-tip-notices.sh:404` |
 | `encode_claude_path` | `src/70-start-launch.sh:261` |
 | `ensure_base_dir` | `src/60-discovery.sh:121` |
@@ -325,7 +325,7 @@ _(no function definitions)_
 | `send_ready_handshake` | `src/50-restore-state.sh:808` |
 | `session_marker_dir` | `src/50-restore-state.sh:156` |
 | `session_name_for_dir` | `src/30-helpers.sh:628` |
-| `set_command` | `src/10-flags.sh:360` |
+| `set_command` | `src/10-flags.sh:361` |
 | `set_tip_config` | `src/75-tip-notices.sh:346` |
 | `setup_claude_mux_permissions` | `src/50-restore-state.sh:549` |
 | `setup_default_mode` | `src/50-restore-state.sh:498` |
@@ -342,7 +342,7 @@ _(no function definitions)_
 | `unprotect_command` | `src/50-restore-state.sh:325` |
 | `update_all_project_hooks` | `src/75-tip-notices.sh:369` |
 | `update_check_bg` | `src/75-tip-notices.sh:316` |
-| `usage` | `src/10-flags.sh:290` |
+| `usage` | `src/10-flags.sh:291` |
 | `version_gt` | `src/30-helpers.sh:70` |
 | `write_install_config` | `src/30-helpers.sh:276` |
 | `write_running_marker` | `src/50-restore-state.sh:89` |

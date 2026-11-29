@@ -2,6 +2,17 @@
 
 All notable changes to claude-mux are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+- **Bare-word conversational triggers.** Saying "status", "help", "tip", "ready" or "stop" on its own no longer runs a claude-mux command; Claude answers it as part of the conversation. These words collided with ordinary questions, such as "status?" about the work the agent just did, and a bare "stop" could be read as "stop this session". Say these instead:
+  - "agent status": this session's name, model, permission mode and context usage.
+  - "sessions status": the running sessions, as `claude-mux -l` lists them.
+  - "claude-mux help" and "claude-mux tip".
+  - "stop this session" or "shut down this session".
+
+  The `Ready?` handshake that claude-mux sends at launch and restart works as before. Running sessions keep the old triggers until they restart; restart sessions to pick up the change.
+
 ## [2.6.2] - 2026-11-28
 
 ### Fixed

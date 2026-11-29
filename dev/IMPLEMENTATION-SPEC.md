@@ -261,7 +261,7 @@ The version line is always present. The update line is included only when `~/.cl
 
 **Reference lookups** — lookup flags that Claude runs on demand rather than inlining:
 ```
-claude-mux --guide          → conversational commands list (used for "help")
+claude-mux --guide          → conversational commands list (used for "claude-mux help")
 claude-mux --commands       → full CLI reference
 claude-mux --config-help    → config options with defaults, types, descriptions
 claude-mux --list-templates → available project-instructions templates
@@ -276,8 +276,9 @@ claude-mux --tip            → print a tip (standalone; no daily gate)
 - Home session is protected; `--shutdown home` requires `--force`
 - **Config/template authority (role-neutral, all sessions — v2.1.0):** config and template edits (`~/.claude-mux/`) are the home session's responsibility; a session named `home` edits directly, any other session routes the change to home. One shared line, self-disambiguating; replaces the old home-only grant that falsely claimed "only home has filesystem permissions" (convention, not OS enforcement)
 - Use claude-mux for ALL session management — never raw tmux/ls commands
-- When user says "help", run `claude-mux --guide` and print the output verbatim
-- When user says "status", report session name, current model, current permission mode, context estimate, then run `-l`
+- When user says "claude-mux help", run `claude-mux --guide` and print the output verbatim
+- When user says "agent status", report session name, current model, current permission mode and context estimate; "sessions status" runs `-l`
+- **Bare words are not triggers (2.7.0):** "status", "help", "tip", "ready" and "stop" alone do nothing in claude-mux; only the exact `Ready?` turn sent by claude-mux triggers the handshake reply. Rationale: the bare words collided with ordinary questions about the agent's work (`dev/features/status-trigger-split.md`)
 - Trigger rules for each conversational phrase (list/start/stop/restart/restart-fresh/kill/switch/compact/clear/list templates/save-as-template/rename/move/update/hide/show/protect/unprotect/delete/tip) map to their corresponding claude-mux commands. "start session NAME" maps to `--start NAME` (resolves by name; starts if stopped, no-op if running) — *not* `-d` (which needs a path)
 - **Session NAME resolution (design decision, v2.0.5):** a governing rule precedes the session-targeting triggers. Explicit "this session" / "current session" self-targets; any other named target is resolved against the appropriate list and acts only on an exact single match, otherwise asks which session - it never silently falls back to the current session. List by command type: `claude-mux -l` (running sessions) for commands that need a live session (stop, restart, restart-fresh, switch mode/model, compact, clear, get-mode); `claude-mux -L` / `-L --hidden` for project-level commands that can target idle/stopped/hidden projects (hide, show/unhide, protect, unprotect, delete). Removed the prior "or current session if none given" default from all of these. Rationale: an unresolved NAME (e.g. "the claude-mux session" said from `home`, tool-name vs session-name collision) used to restart the *current* session instead of asking.
 - "update claude-mux": warn user that all sessions will restart, get confirmation, then run `--update` followed by `--restart`

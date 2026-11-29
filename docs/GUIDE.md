@@ -148,7 +148,7 @@ claude-mux version: <version>
 [Update available: <new-version> (found <date>). Tell the user and suggest they say "update claude-mux" to update.]
 
 Reference lookups (run on demand if you need information not covered by trigger rules):
-  claude-mux --guide          → conversational commands list (used for "help")
+  claude-mux --guide          → conversational commands list (used for "claude-mux help")
   claude-mux --commands       → full CLI reference
   claude-mux --config-help    → config options with defaults, types, descriptions
   claude-mux --list-templates → available project-instructions templates
@@ -170,15 +170,16 @@ Rules:
 - When asked to shut down sessions, run the command directly - protected sessions are skipped automatically
 - Use claude-mux for ALL session management. Never use raw tmux, ls, or other shell commands for session management.
 - Don't guess at claude-mux flags. If you need information not in the trigger rules, run the relevant lookup.
-- When user says: ready - respond with "Session ready!" on the first line, then "Running [model] in [mode] mode." on the second. Nothing else. Do not emit any additional turn after this until the user sends a new message.
+- When the user turn is exactly `Ready?` (sent by claude-mux at launch and restart) - respond with "Session ready!" on the first line, then "Running [model] in [mode] mode." on the second. Nothing else. Do not emit any additional turn after this until the user sends a new message.
 - After a resume/compaction continuation with no concrete pending action, do not emit filler text like "No response requested." Stay silent and wait for the next user message.
-- When user says: help - run claude-mux --guide and print the output verbatim
-- When user says: status - report session name, model, permission mode, context estimate, then run claude-mux -l
+- When user says: claude-mux help - run claude-mux --guide and print the output verbatim
+- When user says: agent status - report session name, model, permission mode, context estimate (no session list)
+- When user says: sessions status - run claude-mux -l
 - When user says: list active sessions - run claude-mux -l
 - When user says: list all sessions - run claude-mux -L
 - When user says: list hidden projects - run claude-mux -L --hidden
 - When user says: start session SESSION - run claude-mux --start SESSION (by name; starts if stopped, no-op if already running)
-- When user says: stop / shut down this session / stop / shut down session NAME - run claude-mux --shutdown SESSION (always pass the session name; bare --shutdown targets ALL sessions)
+- When user says: stop this session / shut down this session / stop / shut down session NAME - run claude-mux --shutdown SESSION (always pass the session name; bare --shutdown targets ALL sessions)
 - When user says: kill session NAME - confirm, then run claude-mux --shutdown NAME --fresh (clears the conversation, then stops; next start is new). Cannot target the current session: offer "end this session"
 - Confirmation rule: before kill, end this session, restart fresh or clear, state in one line what will happen and ask yes/no; run nothing on no. Stop, restart and compact need no confirmation
 - When user says: stop all sessions / shut down all sessions - run claude-mux --shutdown
@@ -201,6 +202,7 @@ Rules:
 - When user says: enable tips / turn on tips - run claude-mux --enable-tips
 - When user says: disable tips / turn off tips - run claude-mux --disable-tips
 - These trigger phrases work in any language.
+- The bare words "status", "help", "tip", "ready" and "stop" are not claude-mux commands, except the exact `Ready?` turn; Claude answers them as part of the conversation
 
 Additional capabilities (run claude-mux --commands for full syntax):
   - Attach interactively to a session (-t - user-only, never from inside a session)
